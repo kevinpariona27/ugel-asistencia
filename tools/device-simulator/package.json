@@ -1,0 +1,22 @@
+{
+  "name": "@ugel/device-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulador de dispositivos (ADR-005). Etiqueta obligatoria: CONFORME A ESPECIFICACION PUBLICA - NO VALIDADO CONTRA EL MB560-VL. 93 dispositivos + fallos inyectables: I-6.",
+  "scripts": {
+    "start": "tsx src/simulate.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ugel/tracing": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.0.0"
+  }
+}

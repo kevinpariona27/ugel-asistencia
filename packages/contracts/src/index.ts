@@ -1,0 +1,53 @@
+/**
+ * Contratos compartidos del sistema UGEL Asistencia.
+ * Fuente unica de verdad: diseño-de-software/contratos-eventos.md (repo de especificacion).
+ * Regla (ADR-014): los servicios NO redefinen estos esquemas.
+ */
+
+export const EXCHANGE_EVENTS = "ugel.events";
+export const EXCHANGE_DLX = "ugel.dlx";
+
+export const ROUTING_ATTENDANCE = "attendance.events";
+export const ROUTING_CONSOLIDATED = "attendance.consolidated";
+export const ROUTING_MASTER = "master.data";
+
+export const QUEUE_ENGINE_ATTENDANCE = "engine.attendance";
+export const QUEUE_REPORTING_CONSOLIDATED = "reporting.consolidated";
+export const QUEUE_NOTIF_EVENTS = "notif.events";
+
+/** AttendanceEvent v1 — payload conforme a AsyncAPI (contratos-eventos.md) */
+export interface AttendanceEventV1 {
+  eventId: string;
+  schemaVersion: 1;
+  deviceSerial: string;
+  userPin: string;
+  deviceTimestamp: string;
+  receivedAt: string;
+  type: "IN" | "OUT";
+  status: "ACCEPTED" | "FOR_REVIEW";
+  ieId: string;
+}
+
+/** AttendanceConsolidated v1 */
+export interface AttendanceConsolidatedV1 {
+  eventId: string;
+  schemaVersion: 1;
+  ieId: string;
+  date: string;
+  docentesPresentes: number;
+  docentesTardanza: number;
+  docentesFalta: number;
+  totalDocentes: number;
+}
+
+/** MasterDataChanged v1 */
+export interface MasterDataChangedV1 {
+  eventId: string;
+  schemaVersion: 1;
+  entity: "II_EE" | "DOCENTE" | "ASIGNACION" | "JORNADA" | "FERIADO" | "DISPOSITIVO";
+  ieId: string | null;
+  version: string;
+  operation: "UPSERT" | "DELETE";
+}
+
+export const SCHEMA_VERSION = 1 as const;

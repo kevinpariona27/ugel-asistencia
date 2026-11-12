@@ -1,0 +1,30 @@
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { Module, Controller, Get } from "@nestjs/common";
+import { IngestController } from "./ingest.controller";
+import { PublisherService } from "./publisher.service";
+import { ensureSchema } from "./db";
+
+@Controller()
+class HealthController {
+  @Get("health")
+  health() {
+    return { service: "biometric-gateway", status: "ok" };
+  }
+}
+
+@Module({
+  controllers: [HealthController, IngestController],
+  providers: [PublisherService],
+})
+export class AppModule {}
+
+async function bootstrap() {
+  await ensureSchema();
+  const app = await NestFactory.create(AppModule);
+  app.enableCors();
+  const port = Number(process.env.PORT ?? 3001);
+  await app.listen(port, "0.0.0.0");
+  console.log(`[biometric-gateway] escuchando en :${port}`);
+}
+bootstrap();

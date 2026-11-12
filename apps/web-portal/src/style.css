@@ -1,0 +1,7 @@
+:root { font-family: system-ui, sans-serif; }
+main { max-width: 720px; margin: 2rem auto; }
+h1 { font-size: 1.3rem; }
+.live { color: #0a7; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #ddd; padding: 0.4rem 0.6rem; text-align: left; }
+thead { background: #f5f5f5; }

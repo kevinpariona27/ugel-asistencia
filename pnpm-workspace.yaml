@@ -1,0 +1,13 @@
+packages:
+  - "packages/*"
+  - "services/*"
+  - "tools/*"
+  - "apps/*"
+
+# pnpm 12: build scripts aprobados explicitamente (esbuild necesita su binario)
+onlyBuiltDependencies:
+  - esbuild
+  - protobufjs
+allowBuilds:
+  esbuild: set this to true or false
+  protobufjs: set this to true or false

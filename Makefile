@@ -1,0 +1,42 @@
+# UGEL Asistencia — comandos de desarrollo (rama principal siempre ejecutable)
+# Requiere: Docker + Docker Compose (instalados y con Docker Desktop corriendo)
+
+SHELL := powershell
+
+.PHONY: up down logs ps measure test lint build typecheck contracts
+
+## Levanta TODO el stack de desarrollo con un solo comando (ajuste 5 de la Fase 4)
+up:
+	docker compose up -d --build
+	@echo ""
+	@echo "Stack listo:"
+	@echo "  Portal:        http://localhost:8080"
+	@echo "  Reporting API: http://localhost:3004/api/v1/dashboards/ugel"
+	@echo "  Gateway:       http://localhost:3001/health"
+	@echo "  Grafana/Traza: http://localhost:3000 (Tempo datasource)"
+	@echo "  RAG (stub):    http://localhost:8000/health"
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f --tail=50
+
+ps:
+	docker compose ps
+
+## Medicion RAM/CPU del stack (ajuste 2: al cerrar I-1, I-6 e I-8)
+measure:
+	bash scripts/measure.sh
+
+test:
+	pnpm -r --if-present test
+
+lint:
+	pnpm -r --if-present lint
+
+build:
+	pnpm -r --if-present build
+
+typecheck:
+	pnpm -r --if-present typecheck

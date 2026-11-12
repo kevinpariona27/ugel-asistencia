@@ -1,0 +1,88 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      contracts: ${{ steps.filter.outputs.contracts }}
+      tracing: ${{ steps.filter.outputs.tracing }}
+      gateway: ${{ steps.filter.outputs.gateway }}
+      engine: ${{ steps.filter.outputs.engine }}
+      directory: ${{ steps.filter.outputs.directory }}
+      reporting: ${{ steps.filter.outputs.reporting }}
+      notification: ${{ steps.filter.outputs.notification }}
+      rag: ${{ steps.filter.outputs.rag }}
+      simulator: ${{ steps.filter.outputs.simulator }}
+      portal: ${{ steps.filter.outputs.portal }}
+      root: ${{ steps.filter.outputs.root }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            contracts:
+              - 'packages/contracts/**'
+            tracing:
+              - 'packages/tracing/**'
+            gateway:
+              - 'services/biometric-gateway/**'
+            engine:
+              - 'services/attendance-engine/**'
+            directory:
+              - 'services/institution-directory/**'
+            reporting:
+              - 'services/reporting-and-analytics/**'
+            notification:
+              - 'services/notification-hub/**'
+            rag:
+              - 'services/normative-rag-assistant/**'
+            simulator:
+              - 'tools/device-simulator/**'
+            portal:
+              - 'apps/web-portal/**'
+            root:
+              - 'package.json'
+              - 'pnpm-workspace.yaml'
+              - 'pnpm-lock.yaml'
+              - 'docker-compose.yml'
+
+  verify:
+    needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: contracts, key: contracts, filter: "@ugel/contracts" }
+          - { name: tracing, key: tracing, filter: "@ugel/tracing" }
+          - { name: biometric-gateway, key: gateway, filter: "@ugel/biometric-gateway" }
+          - { name: attendance-engine, key: engine, filter: "@ugel/attendance-engine" }
+          - { name: institution-directory, key: directory, filter: "@ugel/institution-directory" }
+          - { name: reporting-and-analytics, key: reporting, filter: "@ugel/reporting-and-analytics" }
+          - { name: notification-hub, key: notification, filter: "@ugel/notification-hub" }
+          - { name: normative-rag-assistant, key: rag, filter: "@ugel/normative-rag-assistant" }
+          - { name: device-simulator, key: simulator, filter: "@ugel/device-simulator" }
+          - { name: web-portal, key: portal, filter: "@ugel/web-portal" }
+    # CI minimo desde I-1 (ajuste 1): typecheck(lint) + test + build. Las 9 etapas completas: I-8.
+    if: needs.changes.outputs[matrix.key] == 'true' || needs.changes.outputs.root == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: typecheck (lint)
+        run: pnpm --filter ${{ matrix.filter }} typecheck
+      - name: test (unit)
+        run: pnpm --filter ${{ matrix.filter }} test
+      - name: build
+        run: pnpm --filter ${{ matrix.filter }} build

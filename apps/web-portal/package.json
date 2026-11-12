@@ -1,0 +1,21 @@
+{
+  "name": "@ugel/web-portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portal web (React + Vite, ADR-010). Skeleton I-1: dashboard consolidado con actualizacion en vivo. RBAC/pantallas completas: I-4+.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "echo 'lint portal: skeleton'",
+    "test": "echo 'tests portal: skeleton'",
+    "typecheck": "echo 'typecheck portal: skeleton'"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.0",
+    "vite": "^6.0.0"
+  }
+}

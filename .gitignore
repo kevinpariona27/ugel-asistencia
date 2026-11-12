@@ -1,0 +1,24 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies & build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Env & secrets (ajuste 4: sin secretos en el repo)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local state
+.codegraph/
+tmp/
+temp/
+*.log
