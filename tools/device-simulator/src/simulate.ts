@@ -1,13 +1,14 @@
-import { FaultInjector, type FaultMode } from "./fault-injector";
+import { FaultInjector, type FaultMode, type MarkPattern } from "./fault-injector";
 
 /**
- * DeviceSimulator — walking skeleton ampliado para I-2.
+ * DeviceSimulator — simulador a escala completa (93 dispositivos) para I-6.
  * CONFORME A ESPECIFICACION PUBLICA — NO VALIDADO CONTRA EL MB560-VL (criterio de la Fase 4).
- * Incluye inyectores de fallo: link_cut, duplicates_in_window, clock_drift, stale_batch.
+ * Incluye inyectores de fallo: link_cut, duplicates_in_window, clock_drift, stale_batch
+ * y modo ráfaga concurrente de 93 dispositivos para validación de latencia p95 < 1 s (Esc-02).
  */
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "http://biometric-gateway:3001";
-const SIM_DEVICES = Number(process.env.SIM_DEVICES ?? 5);
-const INTERVAL_MS = Number(process.env.SIM_INTERVAL_MS ?? 3000);
+const SIM_DEVICES = Number(process.env.SIM_DEVICES ?? 93);
+const INTERVAL_MS = Number(process.env.SIM_INTERVAL_MS ?? 5000);
 const FAULT_MODE = (process.env.SIM_FAULT_MODE ?? "normal") as FaultMode;
 
 const injector = new FaultInjector(FAULT_MODE);
@@ -41,7 +42,6 @@ async function tick(): Promise<void> {
     const batch = injector.createBatch(n, ieId, serial);
 
     if (FAULT_MODE === "link_cut") {
-      // Simula alternancia de enlace: si esta caido, bufea; si esta activo, drena
       const cut = Math.random() < 0.3;
       if (cut) {
         injector.bufferLocally(batch);
@@ -57,23 +57,49 @@ async function tick(): Promise<void> {
     }
 
     const summary = await sendBatch(batch);
-    if (summary) {
+    if (summary && n <= 5) {
       console.log(`[simulador] ${serial} modo=${FAULT_MODE} -> accepted=${summary.accepted} dupWindow=${summary.duplicatesInWindow ?? 0} forReview=${summary.forReview ?? 0}`);
     }
 
     if (FAULT_MODE === "duplicates_in_window") {
-      // Inmediatamente retransmite el mismo lote duplicado
       const dup = injector.createDuplicateBatch(batch);
       const dupSummary = await sendBatch(dup);
-      console.log(`[simulador] ${serial} retransmision duplicada -> accepted=${dupSummary?.accepted ?? 0} dupWindow=${dupSummary?.duplicatesInWindow ?? 0}`);
+      if (n <= 5) {
+        console.log(`[simulador] ${serial} retransmision duplicada -> accepted=${dupSummary?.accepted ?? 0} dupWindow=${dupSummary?.duplicatesInWindow ?? 0}`);
+      }
     }
   }
 }
 
+async function runBurst(): Promise<void> {
+  console.log(`=== Ejecutando rafaga a escala de ${SIM_DEVICES} dispositivos hacia ${GATEWAY_URL} ===`);
+  console.log("CONFORME A ESPECIFICACION PUBLICA — NO VALIDADO CONTRA EL MB560-VL");
+
+  const metrics = await injector.simulateScaleBurst(GATEWAY_URL, SIM_DEVICES, "realistic");
+
+  console.log(`Dispositivos enviados: ${metrics.totalSent}`);
+  console.log(`Marcaciones aceptadas: ${metrics.accepted}`);
+  console.log(`Marcaciones forReview: ${metrics.forReview}`);
+  console.log(`Errores de red/HTTP:   ${metrics.errors}`);
+  console.log(`Latencias (ms):        min=${metrics.latenciesMs.min} avg=${metrics.latenciesMs.avg} max=${metrics.latenciesMs.max}`);
+  console.log(`Percentiles:           p50=${metrics.latenciesMs.p50}ms p90=${metrics.latenciesMs.p90}ms p95=${metrics.latenciesMs.p95}ms`);
+  console.log(`Criterio Esc-02 p95 < 1s: ${metrics.p95Passed ? "CUMPLIDO (PASS)" : "FALLIDO (FAIL)"}`);
+
+  if (metrics.errors > 0 || !metrics.p95Passed) {
+    process.exit(1);
+  }
+}
+
 async function main(): Promise<void> {
+  if (process.argv.includes("--burst")) {
+    await runBurst();
+    return;
+  }
+
   console.log(`[simulador] ${SIM_DEVICES} dispositivos -> ${GATEWAY_URL} cada ${INTERVAL_MS}ms (modo fallo: ${FAULT_MODE})`);
   console.log("CONFORME A ESPECIFICACION PUBLICA — NO VALIDADO CONTRA EL MB560-VL");
   await tick();
   setInterval(tick, INTERVAL_MS);
 }
+
 main();

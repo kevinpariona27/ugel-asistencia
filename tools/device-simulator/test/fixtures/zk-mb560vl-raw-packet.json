@@ -1,0 +1,44 @@
+{
+  "_disclaimer": "CONFORME A ESPECIFICACION PUBLICA — NO VALIDADO CONTRA EL MB560-VL",
+  "protocol": "ZKTeco Push Protocol v2.4.1",
+  "device": {
+    "serial": "MB560-VL-AYAC-001",
+    "model": "MB560-VL",
+    "firmware": "Ver 8.0.5.2-20230515",
+    "mac": "00:17:61:A1:B2:C3",
+    "ip": "192.168.1.201"
+  },
+  "payloadType": "ATTLOG",
+  "records": [
+    {
+      "pin": "1",
+      "userPin": "D-001",
+      "timestamp": "2026-11-18 08:05:22",
+      "status": 0,
+      "verifyMode": 15,
+      "verifyModeName": "Visible Light Face Recognition",
+      "workCode": "0",
+      "reserved": ""
+    },
+    {
+      "pin": "2",
+      "userPin": "D-002",
+      "timestamp": "2026-11-18 08:35:10",
+      "status": 0,
+      "verifyMode": 1,
+      "verifyModeName": "Fingerprint BioID",
+      "workCode": "0",
+      "reserved": ""
+    },
+    {
+      "pin": "1",
+      "userPin": "D-001",
+      "timestamp": "2026-11-18 13:02:15",
+      "status": 1,
+      "verifyMode": 15,
+      "verifyModeName": "Visible Light Face Recognition",
+      "workCode": "0",
+      "reserved": ""
+    }
+  ]
+}
