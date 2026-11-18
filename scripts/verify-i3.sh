@@ -63,7 +63,7 @@ while :; do
   if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$today" "$deadline")" && INC="$inc_data" python3 - <<'PY'
 import json, os
 data = json.loads(os.environ["INC"])
-incidencias = data.get("incidencias", [])
+incidencias = data if isinstance(data, list) else data.get("incidencias", [])
 p1 = next((i for i in incidencias if i["docente_pin"] == "D-001" and i["tipo"] == "PUNTUAL"), None)
 p2 = next((i for i in incidencias if i["docente_pin"] == "D-002" and i["tipo"] == "TARDANZA"), None)
 if not p1 or not p2:

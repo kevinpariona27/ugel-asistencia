@@ -4,6 +4,7 @@ import { Module, Controller, Get } from "@nestjs/common";
 import { IngestController } from "./ingest.controller";
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService, INGESTION_STORE } from "./idempotency.service";
+import { ConsentGateService } from "./consent-gate.service";
 import { PgIngestionStore, ensureSchema } from "./db";
 
 @Controller()
@@ -23,6 +24,7 @@ class HealthController {
       useClass: PgIngestionStore,
     },
     IdempotencyService,
+    ConsentGateService,
   ],
 })
 export class AppModule {}

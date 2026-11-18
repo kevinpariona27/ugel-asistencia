@@ -6,6 +6,7 @@ import { AttendanceController } from "./attendance.controller";
 import { OutboxService } from "./outbox.service";
 import { PermissionsService } from "./permissions.service";
 import { DiscountEngine } from "./discount-engine";
+import { ReplicaService } from "./replica.service";
 
 @Controller()
 class HealthController {
@@ -17,7 +18,7 @@ class HealthController {
 
 @Module({
   controllers: [HealthController, AttendanceController],
-  providers: [EngineConsumer, OutboxService, PermissionsService, DiscountEngine],
+  providers: [EngineConsumer, OutboxService, PermissionsService, DiscountEngine, ReplicaService],
 })
 export class AppModule {}
 

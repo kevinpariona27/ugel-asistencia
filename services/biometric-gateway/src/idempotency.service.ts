@@ -34,6 +34,7 @@ export interface MarkInput {
   deviceTimestamp: string;
   traceparent?: string;
   rawPayload?: unknown;
+  consentGranted?: boolean;
 }
 
 export interface ProcessMarkResult {
@@ -92,7 +93,10 @@ export class IdempotencyService {
     let status: "ACCEPTED" | "FOR_REVIEW" = "ACCEPTED";
     let reviewReason: string | null = null;
 
-    if (devTime > futureLimit) {
+    if (mark.consentGranted === false) {
+      status = "FOR_REVIEW";
+      reviewReason = "consent_required_or_revoked";
+    } else if (devTime > futureLimit) {
       status = "FOR_REVIEW";
       reviewReason = "clock_drift_future";
     } else if (devTime < staleLimit) {

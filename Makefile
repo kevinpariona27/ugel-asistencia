@@ -41,6 +41,10 @@ verify-i2:
 verify-i3:
 	bash scripts/verify-i3.sh
 
+## Comprueba directory, replica, RBAC real (Esc-04) y consentimientos Ley 29733 (I-4)
+verify-i4:
+	bash scripts/verify-i4.sh
+
 test:
 	pnpm -r --if-present test
 

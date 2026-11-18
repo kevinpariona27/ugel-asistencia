@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService } from "./idempotency.service";
+import { ConsentGateService } from "./consent-gate.service";
 import { quarantineRaw, getQuarantined } from "./db";
 import type { SimulateBatchDto, IngestSummary } from "./events";
 import type { AttendanceEventV1 } from "@ugel/contracts";
@@ -10,6 +11,7 @@ export class IngestController {
   constructor(
     @Inject(PublisherService) private readonly publisher: PublisherService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(ConsentGateService) private readonly consentGate: ConsentGateService,
   ) {}
 
   /**
@@ -49,6 +51,8 @@ export class IngestController {
         continue;
       }
 
+      const consent = await this.consentGate.checkConsent(mark.userPin);
+
       const res = await this.idempotency.processMark({
         deviceSerial: batch.deviceSerial,
         ieId: batch.ieId,
@@ -56,6 +60,7 @@ export class IngestController {
         type: mark.type,
         deviceTimestamp: mark.deviceTimestamp,
         rawPayload: mark,
+        consentGranted: consent.granted,
       });
 
       if (res.action === "ACCEPT" && res.event) {

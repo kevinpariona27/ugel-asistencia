@@ -13,6 +13,8 @@ export const ROUTING_INCIDENCE = "attendance.incidence";
 export const ROUTING_MASTER = "master.data";
 
 export const QUEUE_ENGINE_ATTENDANCE = "engine.attendance";
+export const QUEUE_ENGINE_MASTER = "engine.master_replica";
+export const QUEUE_GATEWAY_MASTER = "gateway.master_replica";
 export const QUEUE_REPORTING_CONSOLIDATED = "reporting.consolidated";
 export const QUEUE_NOTIF_EVENTS = "notif.events";
 
