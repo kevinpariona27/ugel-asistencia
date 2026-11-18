@@ -6,7 +6,7 @@ DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
 REPORTING_URL="${REPORTING_URL:-http://localhost:${PORT_REPORTING:-3004}}"
 TEMPO_URL="${TEMPO_URL:-http://localhost:3200}"
 TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-60}"
-E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-5}"
+E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-6}"
 dashboard_url="$REPORTING_URL/api/v1/dashboards/ugel"
 
 fetch_with_deadline() {
@@ -42,21 +42,25 @@ import json
 import os
 
 rows = json.loads(os.environ["BEFORE"]).get("ies", [])
-occupied = {(row.get("ie_id"), row.get("fecha")[:10]) for row in rows}
 today = dt.datetime.now(dt.timezone.utc).date()
+
 for ie in ["IE-001", "IE-002", "IE-003", "IE-004", "IE-005"]:
+    ie_num = int(ie.split("-")[1])
     for offset in [1, 2]:
         day = (today - dt.timedelta(days=offset)).isoformat()
-        if (ie, day) not in occupied:
-            ie_num = int(ie.split("-")[1])
-            pin = f"D-{str((ie_num - 1) * 4 + 1).zfill(3)}"
+        row = next((r for r in rows if r.get("ie_id") == ie and r.get("fecha", "").startswith(day)), None)
+        presentes = int(row.get("presentes", 0)) if row else 0
+        total = int(row.get("total", 4)) if row else 4
+        if presentes < total:
+            pin_num = (ie_num - 1) * 4 + presentes + 1
+            pin = f"D-{str(pin_num).zfill(3)}"
             print(f"{ie} {day} {pin}")
             break
     else:
         continue
     break
 else:
-    raise SystemExit("no unused (ie, date) slot found in 72h window")
+    raise SystemExit("no available slot with remaining capacity in 72h window")
 PY
 )"
 

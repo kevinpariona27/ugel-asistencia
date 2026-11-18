@@ -37,6 +37,10 @@ verify:
 verify-i2:
 	bash scripts/verify-i2.sh
 
+## Comprueba dominio del engine, incidencias RSG 326-2017, permisos y descuentos (I-3)
+verify-i3:
+	bash scripts/verify-i3.sh
+
 test:
 	pnpm -r --if-present test
 

@@ -2,6 +2,10 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { Controller, Get, Module } from "@nestjs/common";
 import { EngineConsumer } from "./consumer.service";
+import { AttendanceController } from "./attendance.controller";
+import { OutboxService } from "./outbox.service";
+import { PermissionsService } from "./permissions.service";
+import { DiscountEngine } from "./discount-engine";
 
 @Controller()
 class HealthController {
@@ -12,13 +16,14 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController],
-  providers: [EngineConsumer],
+  controllers: [HealthController, AttendanceController],
+  providers: [EngineConsumer, OutboxService, PermissionsService, DiscountEngine],
 })
 export class AppModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableCors();
   const port = Number(process.env.PORT ?? 3002);
   await app.listen(port, "0.0.0.0");
   console.log(`[attendance-engine] escuchando en :${port}`);

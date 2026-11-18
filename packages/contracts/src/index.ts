@@ -9,6 +9,7 @@ export const EXCHANGE_DLX = "ugel.dlx";
 
 export const ROUTING_ATTENDANCE = "attendance.events";
 export const ROUTING_CONSOLIDATED = "attendance.consolidated";
+export const ROUTING_INCIDENCE = "attendance.incidence";
 export const ROUTING_MASTER = "master.data";
 
 export const QUEUE_ENGINE_ATTENDANCE = "engine.attendance";
@@ -38,6 +39,20 @@ export interface AttendanceConsolidatedV1 {
   docentesTardanza: number;
   docentesFalta: number;
   totalDocentes: number;
+}
+
+/** IncidenceRecorded v1 */
+export interface IncidenceRecordedV1 {
+  eventId: string;
+  schemaVersion: 1;
+  incidenceId: number;
+  ieId: string;
+  docentePin: string;
+  date: string;
+  type: string;
+  minutosTardanza: number;
+  rule: string;
+  status: string;
 }
 
 /** MasterDataChanged v1 */
