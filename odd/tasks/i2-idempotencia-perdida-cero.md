@@ -12,12 +12,13 @@ Implementación en monorepo `ugel-asistencia` (ADR-004, ADR-005, Esc-09, Esc-10)
 
 ## Tasks
 
-- T1: S1, S2 — Modelado y servicio de idempotencia en `biometric-gateway` (ventana 72 h, `retransmission_count`, `FOR_REVIEW`) | route: inline | commit: pending
-- T2: S3 — Parser tolerante y tabla de cuarentena reprocesable `attendance_quarantine` en `biometric-gateway` | route: inline | commit: pending
-- T3: S1, S2 — Adaptación en `attendance-engine` para procesar únicamente marcas `ACCEPTED` y excluir o auditar `FOR_REVIEW` en el consolidado | route: inline | commit: pending
-- T4: S4 — Inyectores de fallo en `tools/device-simulator` (`link_cut`, `duplicates_in_window`, `clock_drift`, `stale_batch`) | route: inline | commit: pending
-- T5: S5 — Suite automatizada de verificación de Esc-09 y Esc-10 y comprobación en entorno Docker | route: inline | commit: pending
+- T1: S1, S2 — Modelado y servicio de idempotencia en `biometric-gateway` (ventana 72 h, `retransmission_count`, `FOR_REVIEW`) | route: inline | commit: 5b854d9
+- T2: S3 — Parser tolerante y tabla de cuarentena reprocesable `attendance_quarantine` en `biometric-gateway` | route: inline | commit: 5b854d9
+- T3: S1, S2 — Adaptación en `attendance-engine` para procesar únicamente marcas `ACCEPTED` y excluir o auditar `FOR_REVIEW` en el consolidado | route: inline | commit: 5b854d9
+- T4: S4 — Inyectores de fallo en `tools/device-simulator` (`link_cut`, `duplicates_in_window`, `clock_drift`, `stale_batch`) | route: inline | commit: 5b854d9
+- T5: S5 — Suite automatizada de verificación de Esc-09 y Esc-10 y comprobación en entorno Docker (`make verify-i2`) | route: inline | commit: 5b854d9
 
 ## Log
 
 - L1: 2026-11-18 — Solicitud del usuario: "si resuelvelo y realiza todo lo necsario par aya poder avanzar" tras cierre formal de I-1. Aprobado inicio del incremento I-2.
+- L2: 2026-11-18 — Implementación de IdempotencyService, PgIngestionStore, endpoints de cuarentena, inyectores de fallo en simulador y suite verify-i2.sh. Verificado exit 0 en Linux VM. Commit 5b854d9.
