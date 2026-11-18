@@ -1,17 +1,25 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import amqp, { AmqpConnectionManager, ChannelWrapper } from "amqp-connection-manager";
 import * as amqplib from "amqplib";
 import type { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
-import { EXCHANGE_EVENTS, QUEUE_REPORTING_CONSOLIDATED, ROUTING_CONSOLIDATED } from "@ugel/contracts";
+import {
+  EXCHANGE_EVENTS,
+  QUEUE_REPORTING_CONSOLIDATED,
+  ROUTING_CONSOLIDATED,
+  ROUTING_INCIDENCE,
+} from "@ugel/contracts";
 import { getPool } from "./db";
+import { CacheService } from "./cache.service";
 
-/** Consumidor de AttendanceConsolidated -> proyeccion CQRS-lite + fan-out WebSocket (ADR-012). */
+/** Consumidor de eventos -> proyeccion CQRS-lite, cache granular (ADR-012) + fan-out WebSocket. */
 @Injectable()
 export class ProjectionService implements OnModuleInit, OnModuleDestroy {
   private static wss?: WebSocketServer;
   private connection?: AmqpConnectionManager;
   private channel?: ChannelWrapper;
+
+  constructor(@Inject(CacheService) private readonly cacheService: CacheService) {}
 
   static attachWss(wss: WebSocketServer): void {
     ProjectionService.wss = wss;
@@ -26,6 +34,7 @@ export class ProjectionService implements OnModuleInit, OnModuleDestroy {
         await ch.assertExchange(EXCHANGE_EVENTS, "topic", { durable: true });
         await ch.assertQueue(QUEUE_REPORTING_CONSOLIDATED, { durable: true });
         await ch.bindQueue(QUEUE_REPORTING_CONSOLIDATED, EXCHANGE_EVENTS, ROUTING_CONSOLIDATED);
+        await ch.bindQueue(QUEUE_REPORTING_CONSOLIDATED, EXCHANGE_EVENTS, ROUTING_INCIDENCE);
       },
     });
     await this.channel.consume(
@@ -41,22 +50,50 @@ export class ProjectionService implements OnModuleInit, OnModuleDestroy {
 
   private async handle(msg: amqplib.ConsumeMessage): Promise<void> {
     try {
-      const ev = JSON.parse(msg.content.toString()) as {
+      const routingKey = msg.fields.routingKey;
+      const raw = JSON.parse(msg.content.toString());
+
+      if (routingKey === ROUTING_INCIDENCE || "incidenceId" in raw || "docentePin" in raw) {
+        const ev = raw as {
+          ieId: string;
+          date: string;
+          docentePin: string;
+          type: string;
+          minutosTardanza?: number;
+          rule?: string;
+        };
+        await getPool().query(
+          `INSERT INTO proy_asistencia_docente (ie_id, fecha, docente_pin, estado, minutos_tardanza, regla, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, now())
+           ON CONFLICT (ie_id, fecha, docente_pin) DO UPDATE
+             SET estado = EXCLUDED.estado, minutos_tardanza = EXCLUDED.minutos_tardanza,
+                 regla = EXCLUDED.regla, updated_at = now()`,
+          [ev.ieId, ev.date, ev.docentePin, ev.type, ev.minutosTardanza ?? 0, ev.rule ?? null],
+        );
+        this.cacheService.invalidateGranular(ev.ieId, ev.date);
+        ProjectionService.broadcast({ type: "incidence", payload: ev });
+        this.channel!.ack(msg);
+        return;
+      }
+
+      const ev = raw as {
         ieId: string;
         date: string;
         docentesPresentes: number;
         docentesFalta: number;
         totalDocentes: number;
       };
+      const isSinDatos = ev.docentesPresentes === 0 && ev.docentesFalta === 0 && ev.totalDocentes > 0;
       await getPool().query(
-        `INSERT INTO proy_consolidado (ie_id, fecha, presentes, faltas, total, updated_at)
-         VALUES ($1, $2, $3, $4, $5, now())
+        `INSERT INTO proy_consolidado (ie_id, fecha, presentes, faltas, total, sin_datos, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now())
          ON CONFLICT (ie_id, fecha) DO UPDATE
            SET presentes = EXCLUDED.presentes, faltas = EXCLUDED.faltas,
-               total = EXCLUDED.total, updated_at = now()`,
-        [ev.ieId, ev.date, ev.docentesPresentes, ev.docentesFalta, ev.totalDocentes],
+               total = EXCLUDED.total, sin_datos = EXCLUDED.sin_datos, updated_at = now()`,
+        [ev.ieId, ev.date, ev.docentesPresentes, ev.docentesFalta, ev.totalDocentes, isSinDatos],
       );
-      ProjectionService.broadcast(ev);
+      this.cacheService.invalidateGranular(ev.ieId, ev.date);
+      ProjectionService.broadcast({ type: "consolidated", payload: ev });
       this.channel!.ack(msg);
     } catch (err) {
       console.error("[reporting] fallo proyeccion:", err);

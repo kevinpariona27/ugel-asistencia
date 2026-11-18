@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 
-/** BD propia de reporting (ADR-003). Skeleton I-1; réplicas de lectura y cache: I-5. */
+/** BD propia de reporting (ADR-003). CQRS-lite de lectura y reportes normativos (I-5). */
 let pool: Pool | undefined;
 
 export function getPool(): Pool {
@@ -8,6 +8,39 @@ export function getPool(): Pool {
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
   }
   return pool;
+}
+
+export interface ProyConsolidadoRow {
+  ie_id: string;
+  fecha: string;
+  presentes: number;
+  faltas: number;
+  total: number;
+  sin_datos: boolean;
+  updated_at: Date;
+}
+
+export interface ProyDocenteRow {
+  ie_id: string;
+  fecha: string;
+  docente_pin: string;
+  estado: string;
+  minutos_tardanza: number;
+  regla?: string;
+  updated_at: Date;
+}
+
+export interface ReporteGenerado {
+  id: number;
+  tipo: "FORMATO_01" | "FORMATO_02";
+  ie_id: string;
+  periodo: string;
+  formato: "JSON" | "CSV" | "XLSX" | "PDF";
+  archivo_url?: string;
+  checksum_sha256: string;
+  contenido?: string;
+  generado_por: string;
+  generado_at: Date;
 }
 
 export async function ensureSchema(): Promise<void> {
@@ -19,8 +52,34 @@ export async function ensureSchema(): Promise<void> {
       presentes int NOT NULL,
       faltas int NOT NULL,
       total int NOT NULL,
+      sin_datos boolean NOT NULL DEFAULT false,
       updated_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (ie_id, fecha)
+    );
+    ALTER TABLE proy_consolidado ADD COLUMN IF NOT EXISTS sin_datos boolean NOT NULL DEFAULT false;
+
+    CREATE TABLE IF NOT EXISTS proy_asistencia_docente (
+      ie_id text NOT NULL,
+      fecha date NOT NULL,
+      docente_pin text NOT NULL,
+      estado text NOT NULL,
+      minutos_tardanza int NOT NULL DEFAULT 0,
+      regla text,
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (ie_id, fecha, docente_pin)
+    );
+
+    CREATE TABLE IF NOT EXISTS reportes_generados (
+      id serial PRIMARY KEY,
+      tipo text NOT NULL,
+      ie_id text NOT NULL,
+      periodo text NOT NULL,
+      formato text NOT NULL,
+      archivo_url text,
+      checksum_sha256 text NOT NULL,
+      contenido text,
+      generado_por text NOT NULL DEFAULT 'SISTEMA',
+      generado_at timestamptz NOT NULL DEFAULT now()
     );
   `);
 }

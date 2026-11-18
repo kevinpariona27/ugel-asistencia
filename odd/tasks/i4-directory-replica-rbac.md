@@ -12,12 +12,13 @@ Implementación en monorepo `ugel-asistencia` (ADR-003, ADR-004, ADR-009, Esc-04
 
 ## Tasks
 
-- [ ] T1: S1 — Modelo relacional y esquemas de catálogos, asignaciones, consentimientos y auditoría en `institution-directory` (`db.ts`) | route: inline | commit: pending
-- [ ] T2: S2 — Módulo de autenticación, JWT/Bearer tokens y Guard RBAC con control multi-tenant estricto de IE (Esc-04) | route: inline | commit: pending
-- [ ] T3: S3 — Publicación de `MasterDataChanged` en Directory y consumidor de réplica con umbral 24 h y alerta `ReplicaStale` en `attendance-engine` | route: inline | commit: pending
-- [ ] T4: S4 — Gate de consentimiento biométrico (Ley 29733) en `biometric-gateway` con clasificación a `FOR_REVIEW` | route: inline | commit: pending
-- [ ] T5: S1-S5 — Tests unitarios de RBAC y réplica en Vitest y suite E2E automatizada `scripts/verify-i4.sh` (`make verify-i4`) | route: inline | commit: pending
+- [x] T1: S1 — Modelo relacional y esquemas de catálogos, asignaciones, consentimientos y auditoría en `institution-directory` (`db.ts`) | route: inline | commit: ca56ab1 (VM 80dc030)
+- [x] T2: S2 — Módulo de autenticación, JWT/Bearer tokens y Guard RBAC con control multi-tenant estricto de IE (Esc-04) | route: inline | commit: ca56ab1 (VM 80dc030)
+- [x] T3: S3 — Publicación de `MasterDataChanged` en Directory y consumidor de réplica con umbral 24 h y alerta `ReplicaStale` en `attendance-engine` | route: inline | commit: ca56ab1 (VM 80dc030)
+- [x] T4: S4 — Gate de consentimiento biométrico (Ley 29733) en `biometric-gateway` con clasificación a `FOR_REVIEW` | route: inline | commit: ca56ab1 (VM 80dc030)
+- [x] T5: S1-S5 — Tests unitarios de RBAC y réplica en Vitest y suite E2E automatizada `scripts/verify-i4.sh` (`make verify-i4`) | route: inline | commit: ca56ab1 (VM 80dc030)
 
 ## Log
 
 - L1: 2026-11-18 — Solicitud del usuario: "si" para iniciar el Incremento I-4 (Directory completo + réplica + RBAC real).
+- L2: 2026-11-18 — Verificación exitosa de I-4: 6 tests unitarios pasando en `institution-directory` (29 en total en el workspace), suite E2E `scripts/verify-i4.sh` completada con exit 0 y cadena completa `make verify && make verify-i2 && make verify-i3 && make verify-i4` ejecutada en secuencia sin errores.
