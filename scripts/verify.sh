@@ -36,26 +36,34 @@ wait_for_http "$DIRECTORY_URL/health" "Institution directory"
 wait_for_http "$REPORTING_URL/health" "Reporting API"
 
 before="$(curl --fail --silent --show-error --max-time "$TIMEOUT_SECONDS" "$dashboard_url")"
-verification_day="$(BEFORE="$before" python3 - <<'PY'
+read -r target_ie verification_day user_pin <<< "$(BEFORE="$before" python3 - <<'PY'
 import datetime as dt
 import json
 import os
-import random
 
 rows = json.loads(os.environ["BEFORE"]).get("ies", [])
-occupied_days = {row["fecha"][:10] for row in rows if row.get("ie_id") == "IE-001"}
+occupied = {(row.get("ie_id"), row.get("fecha")[:10]) for row in rows}
 today = dt.datetime.now(dt.timezone.utc).date()
-candidates = [(today - dt.timedelta(days=offset)).isoformat() for offset in range(1, 1000)]
-available = [d for d in candidates if d not in occupied_days]
-if not available:
-    raise SystemExit("no unused date found for a synthetic verification mark")
-print(random.SystemRandom().choice(available))
+for ie in ["IE-001", "IE-002", "IE-003", "IE-004", "IE-005"]:
+    for offset in [1, 2]:
+        day = (today - dt.timedelta(days=offset)).isoformat()
+        if (ie, day) not in occupied:
+            ie_num = int(ie.split("-")[1])
+            pin = f"D-{str((ie_num - 1) * 4 + 1).zfill(3)}"
+            print(f"{ie} {day} {pin}")
+            break
+    else:
+        continue
+    break
+else:
+    raise SystemExit("no unused (ie, date) slot found in 72h window")
 PY
 )"
+
 timestamp="${verification_day}T12:00:00Z"
 verification_id="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 device_serial="VERIFY-${verification_id}"
-payload="$(printf '{"deviceSerial":"%s","ieId":"IE-001","marks":[{"userPin":"D-001","type":"IN","deviceTimestamp":"%s"}]}' "$device_serial" "$timestamp")"
+payload="$(printf '{"deviceSerial":"%s","ieId":"%s","marks":[{"userPin":"%s","type":"IN","deviceTimestamp":"%s"}]}' "$device_serial" "$target_ie" "$user_pin" "$timestamp")"
 started_ms="$(date +%s%3N)"
 if ! response="$(curl --fail --silent --show-error --connect-timeout "$E2E_TIMEOUT_SECONDS" --max-time "$E2E_TIMEOUT_SECONDS" \
   -H 'content-type: application/json' \
@@ -65,19 +73,20 @@ if ! response="$(curl --fail --silent --show-error --connect-timeout "$E2E_TIMEO
   exit 1
 fi
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("accepted")==1, f"expected one accepted mark, got {d!r}"' "$response"
-echo "OK: gateway accepted one synthetic attendance mark"
+echo "OK: gateway accepted one synthetic attendance mark for $target_ie"
 
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if dashboard="$(fetch_with_deadline "$dashboard_url" "$deadline")" && BEFORE="$before" DASHBOARD="$dashboard" DAY="$verification_day" python3 - <<'PY'
+  if dashboard="$(fetch_with_deadline "$dashboard_url" "$deadline")" && BEFORE="$before" DASHBOARD="$dashboard" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
 import json
 import os
 
 before = json.loads(os.environ["BEFORE"])
 dashboard = json.loads(os.environ["DASHBOARD"])
 day = os.environ["DAY"]
-previous_rows = [row for row in before.get("ies", []) if row.get("ie_id") == "IE-001" and row.get("fecha", "").startswith(day)]
-current = next((row for row in dashboard.get("ies", []) if row.get("ie_id") == "IE-001" and row.get("fecha", "").startswith(day)), None)
+target_ie = os.environ["TARGET_IE"]
+previous_rows = [row for row in before.get("ies", []) if row.get("ie_id") == target_ie and row.get("fecha", "").startswith(day)]
+current = next((row for row in dashboard.get("ies", []) if row.get("ie_id") == target_ie and row.get("fecha", "").startswith(day)), None)
 previous_count = int(previous_rows[0]["presentes"]) if previous_rows else 0
 if current is None or int(current["presentes"]) != previous_count + 1:
     raise SystemExit(1)
@@ -92,7 +101,7 @@ PY
       echo "ERROR: end-to-end projection took ${elapsed_ms}ms; limit is <${E2E_TIMEOUT_SECONDS}s" >&2
       exit 1
     fi
-    echo "OK: the unique mark reached the IE-001 projection in ${elapsed_ms}ms"
+    echo "OK: the unique mark reached the $target_ie projection in ${elapsed_ms}ms"
     break
   fi
   if (( SECONDS >= deadline )); then

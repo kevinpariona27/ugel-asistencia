@@ -3,7 +3,8 @@ import { NestFactory } from "@nestjs/core";
 import { Module, Controller, Get } from "@nestjs/common";
 import { IngestController } from "./ingest.controller";
 import { PublisherService } from "./publisher.service";
-import { ensureSchema } from "./db";
+import { IdempotencyService, INGESTION_STORE } from "./idempotency.service";
+import { PgIngestionStore, ensureSchema } from "./db";
 
 @Controller()
 class HealthController {
@@ -15,7 +16,14 @@ class HealthController {
 
 @Module({
   controllers: [HealthController, IngestController],
-  providers: [PublisherService],
+  providers: [
+    PublisherService,
+    {
+      provide: INGESTION_STORE,
+      useClass: PgIngestionStore,
+    },
+    IdempotencyService,
+  ],
 })
 export class AppModule {}
 

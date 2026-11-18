@@ -33,6 +33,10 @@ measure:
 verify:
 	bash scripts/verify.sh
 
+## Comprueba idempotencia, perdida cero y cuarentena (I-2, Esc-09/Esc-10)
+verify-i2:
+	bash scripts/verify-i2.sh
+
 test:
 	pnpm -r --if-present test
 

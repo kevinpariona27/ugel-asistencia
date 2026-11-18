@@ -9,14 +9,18 @@ export interface SimulateBatchDto {
 
 export interface IngestSummary {
   accepted: number;
+  duplicatesInWindow: number;
+  duplicatesOutsideWindow: number;
+  forReview: number;
+  quarantined: number;
   rejected: number;
+  total: number;
   note: string;
 }
 
 /**
  * Construye AttendanceEvent v1 por cada marcacion del lote (fuente: contratos-eventos.md).
- * Skeleton I-1: status siempre ACCEPTED; la logica de ventana/FOR_REVIEW llega con I-2 (ADR-004).
- * FALTA INTENCIONAL DEL SKELETON (documentada): idempotencia, trama cruda, cuarentena.
+ * I-2: complementado por IdempotencyService para clasificacion ACCEPTED vs FOR_REVIEW.
  */
 export function buildEvents(batch: SimulateBatchDto): AttendanceEventV1[] {
   const receivedAt = new Date().toISOString();

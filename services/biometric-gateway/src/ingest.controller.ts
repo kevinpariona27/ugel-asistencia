@@ -1,34 +1,140 @@
-import { Body, Controller, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
 import { PublisherService } from "./publisher.service";
-import { buildEvents, type SimulateBatchDto, type IngestSummary } from "./events";
-import { persistRaw } from "./db";
+import { IdempotencyService } from "./idempotency.service";
+import { quarantineRaw, getQuarantined } from "./db";
+import type { SimulateBatchDto, IngestSummary } from "./events";
+import type { AttendanceEventV1 } from "@ugel/contracts";
 
 @Controller("api/v1/ingest")
 export class IngestController {
-  constructor(@Inject(PublisherService) private readonly publisher: PublisherService) {}
+  constructor(
+    @Inject(PublisherService) private readonly publisher: PublisherService,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+  ) {}
 
   /**
-   * Entrada del simulador (mismo contrato que usara AdmsPushAdapter).
-   * Skeleton I-1: publica AttendanceEvent por cada marcacion del lote.
-   * Idempotencia por clave compuesta + parser tolerante + cuarentena: I-2 (ADR-004).
+   * Entrada de marcaciones con idempotencia por clave compuesta y ventana de 72 h (I-2).
    */
   @Post("simulate")
   async simulate(@Body() batch: SimulateBatchDto): Promise<IngestSummary> {
-    const events = buildEvents(batch);
-    for (const ev of events) {
-      await persistRaw(ev, ev);
+    if (!batch || typeof batch !== "object" || !Array.isArray(batch.marks)) {
+      const rawText = JSON.stringify(batch ?? {});
+      const qId = await quarantineRaw(rawText, "malformed_batch_payload", batch?.deviceSerial);
+      return {
+        accepted: 0,
+        duplicatesInWindow: 0,
+        duplicatesOutsideWindow: 0,
+        forReview: 0,
+        quarantined: 1,
+        rejected: 0,
+        total: 1,
+        note: `batch malformado enviado a cuarentena con id ${qId} (pérdida cero)`,
+      };
     }
-    await this.publisher.publishAttendance(events);
-    return { accepted: events.length, rejected: 0, note: "skeleton I-1" };
+
+    const acceptedEvents: AttendanceEventV1[] = [];
+    const forReviewEvents: AttendanceEventV1[] = [];
+    let duplicatesInWindow = 0;
+    let duplicatesOutsideWindow = 0;
+    let quarantined = 0;
+
+    for (const mark of batch.marks) {
+      if (!mark.userPin || !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())) {
+        await quarantineRaw(
+          JSON.stringify({ batchSerial: batch.deviceSerial, ieId: batch.ieId, mark }),
+          "invalid_mark_schema",
+          batch.deviceSerial,
+        );
+        quarantined++;
+        continue;
+      }
+
+      const res = await this.idempotency.processMark({
+        deviceSerial: batch.deviceSerial,
+        ieId: batch.ieId,
+        userPin: mark.userPin,
+        type: mark.type,
+        deviceTimestamp: mark.deviceTimestamp,
+        rawPayload: mark,
+      });
+
+      if (res.action === "ACCEPT" && res.event) {
+        acceptedEvents.push(res.event);
+      } else if (res.action === "REVIEW" && res.event) {
+        forReviewEvents.push(res.event);
+      } else if (res.action === "DISCARD_DUPLICATE_IN_WINDOW") {
+        duplicatesInWindow++;
+      } else if (res.action === "DUPLICATE_OUTSIDE_WINDOW") {
+        duplicatesOutsideWindow++;
+      }
+    }
+
+    if (acceptedEvents.length > 0) {
+      await this.publisher.publishAttendance(acceptedEvents);
+    }
+    if (forReviewEvents.length > 0) {
+      await this.publisher.publishAttendance(forReviewEvents);
+    }
+
+    return {
+      accepted: acceptedEvents.length,
+      duplicatesInWindow,
+      duplicatesOutsideWindow,
+      forReview: forReviewEvents.length,
+      quarantined,
+      rejected: 0,
+      total: batch.marks.length,
+      note: "ingesta procesada con idempotencia y perdida cero (I-2)",
+    };
   }
 
-  /** FileImportAdapter — esquema SUPOUESTO hasta archivo real (criterio Fase 4, edge-biometrico.md) */
-  @Post("file")
-  async importFile(@Body() body: { ieId: string; rows: unknown[] }): Promise<IngestSummary> {
+  /** Consulta los registros en cuarentena para inspección y auditoría (S3). */
+  @Get("quarantine")
+  async listQuarantined() {
+    return await getQuarantined();
+  }
+
+  /**
+   * Parser tolerante: recibe trama cruda; si el parser no puede interpretarla,
+   * se guarda en cuarentena sin lanzar error 500 ni descartar datos (S3 / pérdida cero).
+   */
+  @Post("raw")
+  async ingestRaw(@Body() body: unknown): Promise<IngestSummary> {
+    const rawString = typeof body === "string" ? body : JSON.stringify(body ?? {});
+    try {
+      const parsed = (typeof body === "string" ? JSON.parse(body) : body) as SimulateBatchDto;
+      if (parsed && Array.isArray(parsed.marks)) {
+        return await this.simulate(parsed);
+      }
+    } catch {
+      // noop
+    }
+
+    const id = await quarantineRaw(rawString, "unrecognized_or_invalid_raw_payload");
     return {
       accepted: 0,
+      duplicatesInWindow: 0,
+      duplicatesOutsideWindow: 0,
+      forReview: 0,
+      quarantined: 1,
       rejected: 0,
-      note: "FileImportAdapter: esquema supuesto pendiente de archivo real (no implementado en skeleton)",
+      total: 1,
+      note: `trama no reconocida guardada en cuarentena con id ${id}`,
+    };
+  }
+
+  /** FileImportAdapter — esquema SUPUESTO hasta archivo real */
+  @Post("file")
+  async importFile(): Promise<IngestSummary> {
+    return {
+      accepted: 0,
+      duplicatesInWindow: 0,
+      duplicatesOutsideWindow: 0,
+      forReview: 0,
+      quarantined: 0,
+      rejected: 0,
+      total: 0,
+      note: "FileImportAdapter: esquema supuesto pendiente de archivo real",
     };
   }
 }
