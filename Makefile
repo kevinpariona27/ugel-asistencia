@@ -1,9 +1,9 @@
 # UGEL Asistencia — comandos de desarrollo (rama principal siempre ejecutable)
-# Requiere: Docker + Docker Compose (instalados y con Docker Desktop corriendo)
+# Requiere: Docker Engine + Docker Compose en GNU/Linux (entorno soportado: VM Ubuntu 24.04, ver README)
 
-SHELL := powershell
+SHELL := /bin/bash
 
-.PHONY: up down logs ps measure test lint build typecheck contracts
+.PHONY: up down logs ps measure verify test lint build typecheck
 
 ## Levanta TODO el stack de desarrollo con un solo comando (ajuste 5 de la Fase 4)
 up:
@@ -28,6 +28,10 @@ ps:
 ## Medicion RAM/CPU del stack (ajuste 2: al cerrar I-1, I-6 e I-8)
 measure:
 	bash scripts/measure.sh
+
+## Comprueba el flujo de ingesta hasta el dashboard y la disponibilidad de Tempo
+verify:
+	bash scripts/verify.sh
 
 test:
 	pnpm -r --if-present test

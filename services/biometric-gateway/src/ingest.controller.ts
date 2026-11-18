@@ -1,11 +1,11 @@
-import { Body, Controller, Post } from "@nestjs/common";
+import { Body, Controller, Inject, Post } from "@nestjs/common";
 import { PublisherService } from "./publisher.service";
 import { buildEvents, type SimulateBatchDto, type IngestSummary } from "./events";
 import { persistRaw } from "./db";
 
 @Controller("api/v1/ingest")
 export class IngestController {
-  constructor(private readonly publisher: PublisherService) {}
+  constructor(@Inject(PublisherService) private readonly publisher: PublisherService) {}
 
   /**
    * Entrada del simulador (mismo contrato que usara AdmsPushAdapter).

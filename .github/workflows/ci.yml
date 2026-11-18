@@ -50,6 +50,11 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'pnpm-lock.yaml'
               - 'docker-compose.yml'
+              - 'docker/**'
+              - 'scripts/**'
+              - 'Makefile'
+              - '.gitattributes'
+              - '.github/workflows/**'
 
   verify:
     needs: changes

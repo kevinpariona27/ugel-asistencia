@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { ensureSchema, type Queryable } from "./db.js";
+
+describe("institution directory database bootstrap", () => {
+  it("keeps PostgreSQL initialization limited to database creation", () => {
+    const initScript = readFileSync(
+      resolve(process.cwd(), "../../docker/postgres/init/01-init.sh"),
+      "utf8",
+    );
+
+    expect(initScript).not.toContain("/seed.sql");
+    expect(initScript).not.toContain("02-seed.sql");
+  });
+
+  it("creates and seeds the directory tables idempotently", async () => {
+    const statements: string[] = [];
+    const database: Queryable = {
+      async query(statement: string): Promise<void> {
+        statements.push(statement);
+      },
+    };
+
+    await ensureSchema(database);
+
+    const sql = statements.join("\n");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS ii_ee");
+    expect(sql).toContain("CREATE TABLE IF NOT EXISTS docentes");
+    expect(sql).toContain("INSERT INTO ii_ee");
+    expect(sql).toContain("INSERT INTO docentes");
+    expect(sql.match(/ON CONFLICT \(codigo\) DO NOTHING/g)).toHaveLength(2);
+    expect(new Set(sql.match(/'IE-\d{3}'/g))).toHaveLength(5);
+    expect(sql.match(/'D-\d{3}'/g)).toHaveLength(20);
+  });
+});

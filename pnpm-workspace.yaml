@@ -4,10 +4,7 @@ packages:
   - "tools/*"
   - "apps/*"
 
-# pnpm 12: build scripts aprobados explicitamente (esbuild necesita su binario)
-onlyBuiltDependencies:
-  - esbuild
-  - protobufjs
+# pnpm 12: allow-builds es la configuración vigente para scripts de dependencias.
 allowBuilds:
-  esbuild: set this to true or false
-  protobufjs: set this to true or false
+  esbuild: true
+  protobufjs: true
