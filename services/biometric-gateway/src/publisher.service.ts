@@ -40,7 +40,10 @@ export class PublisherService implements OnModuleInit, OnModuleDestroy {
           {
             contentType: "application/json",
             persistent: true,
-            headers: { "schemaVersion": String(ev.schemaVersion) },
+            headers: {
+              schemaVersion: String(ev.schemaVersion),
+              ...(ev.traceparent ? { traceparent: ev.traceparent } : {}),
+            },
           },
         ),
       ),

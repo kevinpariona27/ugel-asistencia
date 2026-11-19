@@ -63,6 +63,10 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
   private async handle(msg: amqplib.ConsumeMessage): Promise<void> {
     try {
       const ev = JSON.parse(msg.content.toString()) as AttendanceEventV1;
+      const headerTrace = msg.properties.headers?.traceparent;
+      if (!ev.traceparent && headerTrace) {
+        ev.traceparent = String(headerTrace);
+      }
       await this.processEvent(ev);
       this.channel!.ack(msg);
     } catch (err) {
@@ -178,7 +182,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
             rule: evaluation.reglaAplicada,
             status: evaluation.estado,
           };
-          await this.outbox.enqueue(client, "IncidenceRecorded", incEvent);
+          await this.outbox.enqueue(client, "IncidenceRecorded", incEvent, ev.traceparent);
         }
       }
 
@@ -196,7 +200,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
       };
 
       // 6. Outbox atómico con la transacción
-      await this.outbox.enqueue(client, "AttendanceConsolidated", consolidated);
+      await this.outbox.enqueue(client, "AttendanceConsolidated", consolidated, ev.traceparent);
 
       await client.query("COMMIT");
     } catch (err) {

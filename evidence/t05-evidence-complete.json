@@ -1,0 +1,5598 @@
+{
+  "institution": "IE-005",
+  "date": "2026-11-17",
+  "accepted": {
+    "accepted": 1,
+    "duplicatesInWindow": 0,
+    "duplicatesOutsideWindow": 0,
+    "forReview": 0,
+    "quarantined": 0,
+    "rejected": 0,
+    "total": 1,
+    "note": "ingesta procesada con idempotencia y perdida cero (I-2)"
+  },
+  "duplicate": {
+    "accepted": 0,
+    "duplicatesInWindow": 1,
+    "duplicatesOutsideWindow": 0,
+    "forReview": 0,
+    "quarantined": 0,
+    "rejected": 0,
+    "total": 1,
+    "note": "ingesta procesada con idempotencia y perdida cero (I-2)"
+  },
+  "before": {
+    "generatedAt": "2026-11-19T23:43:51.394Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 0,
+    "faltas": 4,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:38:07.705Z"
+  },
+  "first": {
+    "generatedAt": "2026-11-19T23:43:52.117Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 1,
+    "faltas": 3,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:43:51.648Z"
+  },
+  "replay": {
+    "generatedAt": "2026-11-19T23:43:52.117Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 1,
+    "faltas": 3,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:43:51.648Z"
+  },
+  "traceId": "29e14fc409b7a974918cae906808c9fe",
+  "tempo": {
+    "batches": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "8b40652c82e7"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "attendance-engine"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-dns",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "+CWngKDHVc4=",
+                "parentSpanId": "ZVHgE2I4wqo=",
+                "name": "dns.lookup",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831597000000",
+                "endTimeUnixNano": "1795131831603831946",
+                "attributes": [
+                  {
+                    "key": "peer.ipv4",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "8b40652c82e7"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "attendance-engine"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-net",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "h/5tAb/hFLQ=",
+                "parentSpanId": "ZVHgE2I4wqo=",
+                "name": "tcp.connect",
+                "kind": "SPAN_KIND_INTERNAL",
+                "startTimeUnixNano": "1795131831597000000",
+                "endTimeUnixNano": "1795131831604364854",
+                "attributes": [
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.12"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "60642"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "8b40652c82e7"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "attendance-engine"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-pg",
+              "version": "0.51.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "ZVHgE2I4wqo=",
+                "parentSpanId": "Psz+VVJmazo=",
+                "name": "pg.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831597000000",
+                "endTimeUnixNano": "1795131831613009999",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Psz+VVJmazo=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831596000000",
+                "endTimeUnixNano": "1795131831612931504",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "c5+2Vho525I=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:BEGIN engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831613000000",
+                "endTimeUnixNano": "1795131831615039999",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "BEGIN"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "lrMf/l9Btac=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831615000000",
+                "endTimeUnixNano": "1795131831615837678",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT pg_advisory_xact_lock(hashtext($1))"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "i2UkhZoMBpw=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831616000000",
+                "endTimeUnixNano": "1795131831617032012",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT hora_ingreso, hora_salida, tolerancia_minutos, tolerancia_max_minutos, horas_jornada_diaria, nivel, turno\n         FROM jornadas_laborales\n         WHERE ie_id = $1\n         LIMIT 1"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "jiEfPsn93bs=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831617000000",
+                "endTimeUnixNano": "1795131831617460775",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT 1 FROM feriados_calendario WHERE fecha = $1"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "2/C3OOhJgfQ=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831618000000",
+                "endTimeUnixNano": "1795131831618617892",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT tipo, estado, motivo, horas_descuento\n         FROM permisos_justificaciones\n         WHERE ie_id = $1 AND docente_pin = $2\n           AND $3 BETWEEN fecha_inicio AND fecha_fin\n           AND estado = 'APROBADO'\n         LIMIT 1"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "4GWhp+7T480=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:INSERT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831618000000",
+                "endTimeUnixNano": "1795131831618379776",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO marcaciones (device_serial, user_pin, device_timestamp, type, status, ie_id)\n         VALUES ($1, $2, $3, $4, $5, $6)\n         ON CONFLICT (device_serial, user_pin, device_timestamp) DO NOTHING"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "c4jy+ohMECo=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:INSERT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831619000000",
+                "endTimeUnixNano": "1795131831619931965",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO incidencias (\n             ie_id, docente_pin, fecha, tipo, minutos_tardanza,\n             regla_aplicada, estado, observacion\n           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n           ON CONFLICT (ie_id, docente_pin, fecha, tipo) DO UPDATE\n             SET minutos_tardanza = EXCLUDED.minutos_tardanza,\n                 regla_aplicada = EXCLUDED.regla_aplicada,\n                 estado = EXCLUDED.estado,\n                 observacion = EXCLUDED.observacion\n           RETURNING id"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "XqhhSpH1Jo4=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:INSERT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831620000000",
+                "endTimeUnixNano": "1795131831620473277",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO outbox (tipo, payload, estado, trace_id)\n       VALUES ($1, $2, 'PENDIENTE', $3)\n       RETURNING id"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "KrtVyx5rN0o=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT\n engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831620000000",
+                "endTimeUnixNano": "1795131831625190868",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT\n       COUNT(DISTINCT CASE WHEN m.type = 'IN' THEN m.user_pin END) AS marcadas,\n       (SELECT COUNT(*) FROM incidencias i WHERE i.ie_id = $1 AND i.fecha = $3 AND i.tipo = 'TARDANZA') AS tardanzas,\n       (SELECT COUNT(*) FROM docentes_skeleton d WHERE d.ie_id = $1) AS total\n     FROM marcaciones m\n     WHERE m.ie_id = $2 AND m.device_timestamp::date = $3 AND m.status = 'ACCEPTED'"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "4IsJqJyJYsQ=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:INSERT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831625000000",
+                "endTimeUnixNano": "1795131831625610120",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO consolidaciones_diarias (ie_id, fecha, presentes, faltas, total, version, updated_at)\n     VALUES ($1, $2, $3, $4, $5, 1, now())\n     ON CONFLICT (ie_id, fecha) DO UPDATE\n       SET presentes = EXCLUDED.presentes,\n           faltas = EXCLUDED.faltas,\n           total = EXCLUDED.total,\n           version = consolidaciones_diarias.version + 1,\n           updated_at = now()\n     RETURNING version"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "rK95oXIiNIQ=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:INSERT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831626000000",
+                "endTimeUnixNano": "1795131831626538175",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO outbox (tipo, payload, estado, trace_id)\n       VALUES ($1, $2, 'PENDIENTE', $3)\n       RETURNING id"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "2VbgDwmrqUU=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:COMMIT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831627000000",
+                "endTimeUnixNano": "1795131831628222862",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "COMMIT"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "GN/zkFJ0TIY=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831628000000",
+                "endTimeUnixNano": "1795131831628031054",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "b1zKS4+SX2U=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:BEGIN engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831628000000",
+                "endTimeUnixNano": "1795131831628091361",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "BEGIN"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "f8MjPs+qOn8=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:SELECT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831628000000",
+                "endTimeUnixNano": "1795131831636933721",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT id, tipo, payload, trace_id\n         FROM outbox\n         WHERE estado = 'PENDIENTE'\n         ORDER BY id ASC\n         LIMIT 50\n         FOR UPDATE SKIP LOCKED"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "qXmtaSJOy6o=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:UPDATE engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831640000000",
+                "endTimeUnixNano": "1795131831640304130",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "UPDATE outbox SET estado = 'PUBLICADO', published_at = now() WHERE id = $1"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "SuXq5C81eKI=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:UPDATE engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831644000000",
+                "endTimeUnixNano": "1795131831645908177",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "UPDATE outbox SET estado = 'PUBLICADO', published_at = now() WHERE id = $1"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Y0wCDagxO8g=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "pg.query:COMMIT engine",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831646000000",
+                "endTimeUnixNano": "1795131831646823519",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "engine"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/engine"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "COMMIT"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/attendance-engine/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "8b40652c82e7"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "attendance-engine"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-amqplib",
+              "version": "0.46.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Q8Bv514C4aQ=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "publish ugel.events",
+                "kind": "SPAN_KIND_PRODUCER",
+                "startTimeUnixNano": "1795131831637000000",
+                "endTimeUnixNano": "1795131831640056890",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.incidence"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "DHc/DjTjSjU=",
+                "parentSpanId": "5cxDdPG7NTc=",
+                "name": "publish ugel.events",
+                "kind": "SPAN_KIND_PRODUCER",
+                "startTimeUnixNano": "1795131831640000000",
+                "endTimeUnixNano": "1795131831643711949",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.consolidated"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "5cxDdPG7NTc=",
+                "parentSpanId": "KkFatONrYd4=",
+                "name": "engine.attendance process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831590000000",
+                "endTimeUnixNano": "1795131831646566622",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "02ae95651988"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "reporting-and-analytics"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-dns",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "a16r4FAac8s=",
+                "parentSpanId": "FJsiEf/4ETg=",
+                "name": "dns.lookup",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831642000000",
+                "endTimeUnixNano": "1795131831642749700",
+                "attributes": [
+                  {
+                    "key": "peer.ipv4",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "02ae95651988"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "reporting-and-analytics"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-net",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Rfb9Xd6wjMk=",
+                "parentSpanId": "FJsiEf/4ETg=",
+                "name": "tcp.connect",
+                "kind": "SPAN_KIND_INTERNAL",
+                "startTimeUnixNano": "1795131831642000000",
+                "endTimeUnixNano": "1795131831642981050",
+                "attributes": [
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.11"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "59356"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "02ae95651988"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "reporting-and-analytics"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-pg",
+              "version": "0.51.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "8T3zDZio+ZU=",
+                "parentSpanId": "1K3ZFaMZuzA=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831639000000",
+                "endTimeUnixNano": "1795131831639120236",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "c0cONTsxmaE=",
+                "parentSpanId": "1K3ZFaMZuzA=",
+                "name": "pg.query:INSERT reporting",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831639000000",
+                "endTimeUnixNano": "1795131831642061602",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "reporting"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/reporting"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO proy_asistencia_docente (ie_id, fecha, docente_pin, estado, minutos_tardanza, regla, updated_at)\n           VALUES ($1, $2, $3, $4, $5, $6, now())\n           ON CONFLICT (ie_id, fecha, docente_pin) DO UPDATE\n             SET estado = EXCLUDED.estado, minutos_tardanza = EXCLUDED.minutos_tardanza,\n                 regla = EXCLUDED.regla, updated_at = now()"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "FJsiEf/4ETg=",
+                "parentSpanId": "a1e+23cWh/g=",
+                "name": "pg.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831642000000",
+                "endTimeUnixNano": "1795131831647899791",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "reporting"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/reporting"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "a1e+23cWh/g=",
+                "parentSpanId": "5pLDXeA9Qns=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831641000000",
+                "endTimeUnixNano": "1795131831647094301",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "iUT1ZLyKQss=",
+                "parentSpanId": "5pLDXeA9Qns=",
+                "name": "pg.query:INSERT reporting",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831647000000",
+                "endTimeUnixNano": "1795131831648569242",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "reporting"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/reporting"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO proy_consolidado (ie_id, fecha, presentes, faltas, total, sin_datos, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, now())\n         ON CONFLICT (ie_id, fecha) DO UPDATE\n           SET presentes = EXCLUDED.presentes, faltas = EXCLUDED.faltas,\n               total = EXCLUDED.total, sin_datos = EXCLUDED.sin_datos, updated_at = now()"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/reporting-and-analytics/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "02ae95651988"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "reporting-and-analytics"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-amqplib",
+              "version": "0.46.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "1K3ZFaMZuzA=",
+                "parentSpanId": "Q8Bv514C4aQ=",
+                "name": "reporting.consolidated process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831639000000",
+                "endTimeUnixNano": "1795131831642504767",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.incidence"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "5pLDXeA9Qns=",
+                "parentSpanId": "DHc/DjTjSjU=",
+                "name": "reporting.consolidated process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831641000000",
+                "endTimeUnixNano": "1795131831648933517",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.consolidated"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/notification-hub/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/notification-hub/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "d97c7635e995"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "notification-hub"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-amqplib",
+              "version": "0.46.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "tZe5VyhKbnM=",
+                "parentSpanId": "KkFatONrYd4=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831590000000",
+                "endTimeUnixNano": "1795131831590029676",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "tBZGU2ENdfo=",
+                "parentSpanId": "Q8Bv514C4aQ=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831638000000",
+                "endTimeUnixNano": "1795131831638064080",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.incidence"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "qu/0/zYsE/s=",
+                "parentSpanId": "DHc/DjTjSjU=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831641000000",
+                "endTimeUnixNano": "1795131831641048239",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.consolidated"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-dns",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "8izdyFKUaIQ=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "dns.lookup",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831434000000",
+                "endTimeUnixNano": "1795131831434690576",
+                "attributes": [
+                  {
+                    "key": "peer.ipv4",
+                    "value": {
+                      "stringValue": "172.18.0.8"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "UP3NFG4FDpQ=",
+                "parentSpanId": "TvXZOt7Ilgw=",
+                "name": "dns.lookup",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831537000000",
+                "endTimeUnixNano": "1795131831538288495",
+                "attributes": [
+                  {
+                    "key": "peer.ipv4",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-net",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "9JclN+KuHFA=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "tcp.connect",
+                "kind": "SPAN_KIND_INTERNAL",
+                "startTimeUnixNano": "1795131831434000000",
+                "endTimeUnixNano": "1795131831435111575",
+                "attributes": [
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "institution-directory"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "stringValue": "3003"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.8"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.10"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "41522"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "rnGmfHT9JAg=",
+                "parentSpanId": "TvXZOt7Ilgw=",
+                "name": "tcp.connect",
+                "kind": "SPAN_KIND_INTERNAL",
+                "startTimeUnixNano": "1795131831537000000",
+                "endTimeUnixNano": "1795131831538927275",
+                "attributes": [
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.10"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "38770"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-undici",
+              "version": "0.10.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "UX3ycz5O8C8=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "GET",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831434000000",
+                "endTimeUnixNano": "1795131831536042732",
+                "attributes": [
+                  {
+                    "key": "http.request.method",
+                    "value": {
+                      "stringValue": "GET"
+                    }
+                  },
+                  {
+                    "key": "http.request.method_original",
+                    "value": {
+                      "stringValue": "GET"
+                    }
+                  },
+                  {
+                    "key": "url.full",
+                    "value": {
+                      "stringValue": "http://institution-directory:3003/api/v1/consent/D-017"
+                    }
+                  },
+                  {
+                    "key": "url.path",
+                    "value": {
+                      "stringValue": "/api/v1/consent/D-017"
+                    }
+                  },
+                  {
+                    "key": "url.query",
+                    "value": {
+                      "stringValue": ""
+                    }
+                  },
+                  {
+                    "key": "url.scheme",
+                    "value": {
+                      "stringValue": "http"
+                    }
+                  },
+                  {
+                    "key": "server.address",
+                    "value": {
+                      "stringValue": "institution-directory"
+                    }
+                  },
+                  {
+                    "key": "server.port",
+                    "value": {
+                      "intValue": "3003"
+                    }
+                  },
+                  {
+                    "key": "user_agent.original",
+                    "value": {
+                      "stringValue": "node"
+                    }
+                  },
+                  {
+                    "key": "network.peer.address",
+                    "value": {
+                      "stringValue": "172.18.0.8"
+                    }
+                  },
+                  {
+                    "key": "network.peer.port",
+                    "value": {
+                      "intValue": "3003"
+                    }
+                  },
+                  {
+                    "key": "http.response.status_code",
+                    "value": {
+                      "intValue": "200"
+                    }
+                  },
+                  {
+                    "key": "http.response.header.content-length",
+                    "value": {
+                      "intValue": "119"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-pg",
+              "version": "0.51.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "TvXZOt7Ilgw=",
+                "parentSpanId": "Re4nypYmmwI=",
+                "name": "pg.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831537000000",
+                "endTimeUnixNano": "1795131831570462772",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "gateway"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/gateway"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Re4nypYmmwI=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831536000000",
+                "endTimeUnixNano": "1795131831570063629",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "lySTUzBMlZI=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "pg.query:SELECT gateway",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831570000000",
+                "endTimeUnixNano": "1795131831574222961",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "gateway"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/gateway"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT device_serial, user_pin, device_timestamp, received_at, type, status,\n              review_reason, retransmission_count, payload\n       FROM attendance_raw\n       WHERE device_serial = $1 AND user_pin = $2 AND device_timestamp = $3"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "w+Liya8kPrk=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831575000000",
+                "endTimeUnixNano": "1795131831575077232",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Vh/kdSZYtb4=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "pg.query:INSERT gateway",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831575000000",
+                "endTimeUnixNano": "1795131831577507718",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "gateway"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/gateway"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "INSERT INTO attendance_raw (\n         device_serial, user_pin, device_timestamp, received_at, type,\n         status, review_reason, retransmission_count, payload\n       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n       ON CONFLICT (device_serial, user_pin, device_timestamp) DO NOTHING"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "Qky5Uh5ph0A=",
+                "parentSpanId": "F0s5vPxRthA=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131832128000000",
+                "endTimeUnixNano": "1795131832128124044",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "6VX1apUQ5sQ=",
+                "parentSpanId": "F0s5vPxRthA=",
+                "name": "pg.query:SELECT gateway",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131832128000000",
+                "endTimeUnixNano": "1795131832131324371",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "gateway"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/gateway"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT device_serial, user_pin, device_timestamp, received_at, type, status,\n              review_reason, retransmission_count, payload\n       FROM attendance_raw\n       WHERE device_serial = $1 AND user_pin = $2 AND device_timestamp = $3"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "+jGRDGj+eA8=",
+                "parentSpanId": "F0s5vPxRthA=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131832131000000",
+                "endTimeUnixNano": "1795131832131049251",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "nC20HQs2u/8=",
+                "parentSpanId": "F0s5vPxRthA=",
+                "name": "pg.query:UPDATE gateway",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131832131000000",
+                "endTimeUnixNano": "1795131832136882275",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "gateway"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/gateway"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "UPDATE attendance_raw\n       SET retransmission_count = retransmission_count + 1\n       WHERE device_serial = $1 AND user_pin = $2 AND device_timestamp = $3"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-amqplib",
+              "version": "0.46.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "KkFatONrYd4=",
+                "parentSpanId": "EDKsxnionIA=",
+                "name": "publish ugel.events",
+                "kind": "SPAN_KIND_PRODUCER",
+                "startTimeUnixNano": "1795131831586000000",
+                "endTimeUnixNano": "1795131831609523690",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.events"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/biometric-gateway/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "fc5aa8c08e40"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "biometric-gateway"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-http",
+              "version": "0.57.2"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "EDKsxnionIA=",
+                "parentSpanId": "BEgMdazJSWw=",
+                "name": "POST",
+                "kind": "SPAN_KIND_SERVER",
+                "startTimeUnixNano": "1795131831433000000",
+                "endTimeUnixNano": "1795131831610487037",
+                "attributes": [
+                  {
+                    "key": "http.host",
+                    "value": {
+                      "stringValue": "biometric-gateway:3001"
+                    }
+                  },
+                  {
+                    "key": "net.host.name",
+                    "value": {
+                      "stringValue": "biometric-gateway"
+                    }
+                  },
+                  {
+                    "key": "http.scheme",
+                    "value": {
+                      "stringValue": "http"
+                    }
+                  },
+                  {
+                    "key": "http.target",
+                    "value": {
+                      "stringValue": "/api/v1/ingest/simulate"
+                    }
+                  },
+                  {
+                    "key": "http.user_agent",
+                    "value": {
+                      "stringValue": "node"
+                    }
+                  },
+                  {
+                    "key": "http.request_content_length_uncompressed",
+                    "value": {
+                      "intValue": "139"
+                    }
+                  },
+                  {
+                    "key": "http.flavor",
+                    "value": {
+                      "stringValue": "1.1"
+                    }
+                  },
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.10"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "3001"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.11"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "46084"
+                    }
+                  },
+                  {
+                    "key": "http.status_text",
+                    "value": {
+                      "stringValue": "CREATED"
+                    }
+                  },
+                  {
+                    "key": "http.method",
+                    "value": {
+                      "stringValue": "POST"
+                    }
+                  },
+                  {
+                    "key": "http.url",
+                    "value": {
+                      "stringValue": "http://biometric-gateway:3001/api/v1/ingest/simulate"
+                    }
+                  },
+                  {
+                    "key": "http.status_code",
+                    "value": {
+                      "intValue": "201"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "F0s5vPxRthA=",
+                "parentSpanId": "BEgMdazJSWw=",
+                "name": "POST",
+                "kind": "SPAN_KIND_SERVER",
+                "startTimeUnixNano": "1795131832127000000",
+                "endTimeUnixNano": "1795131832138128495",
+                "attributes": [
+                  {
+                    "key": "http.host",
+                    "value": {
+                      "stringValue": "biometric-gateway:3001"
+                    }
+                  },
+                  {
+                    "key": "net.host.name",
+                    "value": {
+                      "stringValue": "biometric-gateway"
+                    }
+                  },
+                  {
+                    "key": "http.scheme",
+                    "value": {
+                      "stringValue": "http"
+                    }
+                  },
+                  {
+                    "key": "http.target",
+                    "value": {
+                      "stringValue": "/api/v1/ingest/simulate"
+                    }
+                  },
+                  {
+                    "key": "http.user_agent",
+                    "value": {
+                      "stringValue": "node"
+                    }
+                  },
+                  {
+                    "key": "http.request_content_length_uncompressed",
+                    "value": {
+                      "intValue": "139"
+                    }
+                  },
+                  {
+                    "key": "http.flavor",
+                    "value": {
+                      "stringValue": "1.1"
+                    }
+                  },
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.10"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "3001"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.11"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "46084"
+                    }
+                  },
+                  {
+                    "key": "http.status_text",
+                    "value": {
+                      "stringValue": "CREATED"
+                    }
+                  },
+                  {
+                    "key": "http.method",
+                    "value": {
+                      "stringValue": "POST"
+                    }
+                  },
+                  {
+                    "key": "http.url",
+                    "value": {
+                      "stringValue": "http://biometric-gateway:3001/api/v1/ingest/simulate"
+                    }
+                  },
+                  {
+                    "key": "http.status_code",
+                    "value": {
+                      "intValue": "201"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/institution-directory/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/institution-directory/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "a28fcdf55413"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "institution-directory"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-dns",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "7+3itCUxBPE=",
+                "parentSpanId": "yrH2OORBXe4=",
+                "name": "dns.lookup",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831437000000",
+                "endTimeUnixNano": "1795131831437702748",
+                "attributes": [
+                  {
+                    "key": "peer.ipv4",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/institution-directory/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/institution-directory/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "a28fcdf55413"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "institution-directory"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-net",
+              "version": "0.43.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "B7ZYUrJV3KM=",
+                "parentSpanId": "yrH2OORBXe4=",
+                "name": "tcp.connect",
+                "kind": "SPAN_KIND_INTERNAL",
+                "startTimeUnixNano": "1795131831436000000",
+                "endTimeUnixNano": "1795131831437797908",
+                "attributes": [
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.3"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.8"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "55368"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/institution-directory/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/institution-directory/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "a28fcdf55413"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "institution-directory"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-pg",
+              "version": "0.51.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "yrH2OORBXe4=",
+                "parentSpanId": "DxNVudmwtNg=",
+                "name": "pg.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831436000000",
+                "endTimeUnixNano": "1795131831521276245",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "directory"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/directory"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "DxNVudmwtNg=",
+                "parentSpanId": "aSos67qr+3Q=",
+                "name": "pg-pool.connect",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831436000000",
+                "endTimeUnixNano": "1795131831522138345",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://localhost:5432/"
+                    }
+                  },
+                  {
+                    "key": "db.postgresql.idle.timeout.millis",
+                    "value": {
+                      "intValue": "10000"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "GDcDpZQPGVI=",
+                "parentSpanId": "aSos67qr+3Q=",
+                "name": "pg.query:SELECT directory",
+                "kind": "SPAN_KIND_CLIENT",
+                "startTimeUnixNano": "1795131831522000000",
+                "endTimeUnixNano": "1795131831531861635",
+                "attributes": [
+                  {
+                    "key": "db.system",
+                    "value": {
+                      "stringValue": "postgresql"
+                    }
+                  },
+                  {
+                    "key": "db.name",
+                    "value": {
+                      "stringValue": "directory"
+                    }
+                  },
+                  {
+                    "key": "db.connection_string",
+                    "value": {
+                      "stringValue": "postgresql://postgres:5432/directory"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "postgres"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5432"
+                    }
+                  },
+                  {
+                    "key": "db.user",
+                    "value": {
+                      "stringValue": "ugel"
+                    }
+                  },
+                  {
+                    "key": "db.statement",
+                    "value": {
+                      "stringValue": "SELECT docente_codigo, estado, otorgado_at, revocado_at FROM consentimientos WHERE docente_codigo = $1"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "77"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/institution-directory/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/institution-directory/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "a28fcdf55413"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "institution-directory"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-http",
+              "version": "0.57.2"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "aSos67qr+3Q=",
+                "parentSpanId": "UX3ycz5O8C8=",
+                "name": "GET",
+                "kind": "SPAN_KIND_SERVER",
+                "startTimeUnixNano": "1795131831436000000",
+                "endTimeUnixNano": "1795131831534822887",
+                "attributes": [
+                  {
+                    "key": "http.host",
+                    "value": {
+                      "stringValue": "institution-directory:3003"
+                    }
+                  },
+                  {
+                    "key": "net.host.name",
+                    "value": {
+                      "stringValue": "institution-directory"
+                    }
+                  },
+                  {
+                    "key": "http.scheme",
+                    "value": {
+                      "stringValue": "http"
+                    }
+                  },
+                  {
+                    "key": "http.target",
+                    "value": {
+                      "stringValue": "/api/v1/consent/D-017"
+                    }
+                  },
+                  {
+                    "key": "http.user_agent",
+                    "value": {
+                      "stringValue": "node"
+                    }
+                  },
+                  {
+                    "key": "http.flavor",
+                    "value": {
+                      "stringValue": "1.1"
+                    }
+                  },
+                  {
+                    "key": "net.transport",
+                    "value": {
+                      "stringValue": "ip_tcp"
+                    }
+                  },
+                  {
+                    "key": "net.host.ip",
+                    "value": {
+                      "stringValue": "172.18.0.8"
+                    }
+                  },
+                  {
+                    "key": "net.host.port",
+                    "value": {
+                      "intValue": "3003"
+                    }
+                  },
+                  {
+                    "key": "net.peer.ip",
+                    "value": {
+                      "stringValue": "172.18.0.10"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "41522"
+                    }
+                  },
+                  {
+                    "key": "http.status_text",
+                    "value": {
+                      "stringValue": "OK"
+                    }
+                  },
+                  {
+                    "key": "http.method",
+                    "value": {
+                      "stringValue": "GET"
+                    }
+                  },
+                  {
+                    "key": "http.url",
+                    "value": {
+                      "stringValue": "http://institution-directory:3003/api/v1/consent/D-017"
+                    }
+                  },
+                  {
+                    "key": "http.status_code",
+                    "value": {
+                      "intValue": "200"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

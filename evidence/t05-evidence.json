@@ -1,0 +1,402 @@
+{
+  "institution": "IE-005",
+  "date": "2026-11-17",
+  "accepted": {
+    "accepted": 1,
+    "duplicatesInWindow": 0,
+    "duplicatesOutsideWindow": 0,
+    "forReview": 0,
+    "quarantined": 0,
+    "rejected": 0,
+    "total": 1,
+    "note": "ingesta procesada con idempotencia y perdida cero (I-2)"
+  },
+  "duplicate": {
+    "accepted": 0,
+    "duplicatesInWindow": 1,
+    "duplicatesOutsideWindow": 0,
+    "forReview": 0,
+    "quarantined": 0,
+    "rejected": 0,
+    "total": 1,
+    "note": "ingesta procesada con idempotencia y perdida cero (I-2)"
+  },
+  "before": {
+    "generatedAt": "2026-11-19T23:43:51.394Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 0,
+    "faltas": 4,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:38:07.705Z"
+  },
+  "first": {
+    "generatedAt": "2026-11-19T23:43:52.117Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 1,
+    "faltas": 3,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:43:51.648Z"
+  },
+  "replay": {
+    "generatedAt": "2026-11-19T23:43:52.117Z",
+    "ieId": "IE-005",
+    "fecha": "2026-11-17T00:00:00.000Z",
+    "presentes": 1,
+    "faltas": 3,
+    "total": 4,
+    "sin_datos": false,
+    "updatedAt": "2026-11-19T23:43:51.648Z"
+  },
+  "traceId": "29e14fc409b7a974918cae906808c9fe",
+  "tempo": {
+    "batches": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "notification-hub"
+              }
+            },
+            {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "telemetry.sdk.name",
+              "value": {
+                "stringValue": "opentelemetry"
+              }
+            },
+            {
+              "key": "telemetry.sdk.version",
+              "value": {
+                "stringValue": "1.30.1"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "intValue": "76"
+              }
+            },
+            {
+              "key": "process.executable.name",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.executable.path",
+              "value": {
+                "stringValue": "/usr/local/bin/node"
+              }
+            },
+            {
+              "key": "process.command_args",
+              "value": {
+                "arrayValue": {
+                  "values": [
+                    {
+                      "stringValue": "/usr/local/bin/node"
+                    },
+                    {
+                      "stringValue": "--require"
+                    },
+                    {
+                      "stringValue": "/workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/preflight.cjs"
+                    },
+                    {
+                      "stringValue": "--import"
+                    },
+                    {
+                      "stringValue": "file:///workspace/node_modules/.pnpm/tsx@4.23.15/node_modules/tsx/dist/loader.mjs"
+                    },
+                    {
+                      "stringValue": "/workspace/services/notification-hub/src/main.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "process.runtime.version",
+              "value": {
+                "stringValue": "22.23.5"
+              }
+            },
+            {
+              "key": "process.runtime.name",
+              "value": {
+                "stringValue": "nodejs"
+              }
+            },
+            {
+              "key": "process.runtime.description",
+              "value": {
+                "stringValue": "Node.js"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "/workspace/services/notification-hub/src/main.ts"
+              }
+            },
+            {
+              "key": "process.owner",
+              "value": {
+                "stringValue": "root"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "d97c7635e995"
+              }
+            },
+            {
+              "key": "host.arch",
+              "value": {
+                "stringValue": "amd64"
+              }
+            }
+          ]
+        },
+        "scopeSpans": [
+          {
+            "scope": {
+              "name": "@opentelemetry/instrumentation-amqplib",
+              "version": "0.46.1"
+            },
+            "spans": [
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "tZe5VyhKbnM=",
+                "parentSpanId": "KkFatONrYd4=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831590000000",
+                "endTimeUnixNano": "1795131831590029676",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "tBZGU2ENdfo=",
+                "parentSpanId": "Q8Bv514C4aQ=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831638000000",
+                "endTimeUnixNano": "1795131831638064080",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.incidence"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              },
+              {
+                "traceId": "KeFPxAm3qXSRjK6QaAjJ/g==",
+                "spanId": "qu/0/zYsE/s=",
+                "parentSpanId": "DHc/DjTjSjU=",
+                "name": "notif.events process",
+                "kind": "SPAN_KIND_CONSUMER",
+                "startTimeUnixNano": "1795131831641000000",
+                "endTimeUnixNano": "1795131831641048239",
+                "attributes": [
+                  {
+                    "key": "messaging.protocol_version",
+                    "value": {
+                      "stringValue": "0.9.1"
+                    }
+                  },
+                  {
+                    "key": "messaging.url",
+                    "value": {
+                      "stringValue": "amqp://ugel:***@rabbitmq:5672?heartbeat=5"
+                    }
+                  },
+                  {
+                    "key": "messaging.protocol",
+                    "value": {
+                      "stringValue": "AMQP"
+                    }
+                  },
+                  {
+                    "key": "net.peer.name",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "net.peer.port",
+                    "value": {
+                      "intValue": "5672"
+                    }
+                  },
+                  {
+                    "key": "messaging.system",
+                    "value": {
+                      "stringValue": "rabbitmq"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination",
+                    "value": {
+                      "stringValue": "ugel.events"
+                    }
+                  },
+                  {
+                    "key": "messaging.destination_kind",
+                    "value": {
+                      "stringValue": "topic"
+                    }
+                  },
+                  {
+                    "key": "messaging.rabbitmq.routing_key",
+                    "value": {
+                      "stringValue": "attendance.consolidated"
+                    }
+                  },
+                  {
+                    "key": "messaging.operation",
+                    "value": {
+                      "stringValue": "process"
+                    }
+                  }
+                ],
+                "status": {}
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
