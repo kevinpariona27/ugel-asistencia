@@ -34,10 +34,10 @@ wait_for_http "$GATEWAY_URL/health" "Biometric gateway"
 wait_for_http "$ENGINE_URL/health" "Attendance engine"
 wait_for_http "$REPORTING_URL/health" "Reporting API"
 
-today="$(python3 -c 'import datetime as dt; print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"))')"
-periodo="$(python3 -c 'import datetime as dt; print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"))')"
-ts_puntual="${today}T08:05:00Z"
-ts_tardanza="${today}T08:35:00Z"
+test_date="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d"))')"
+periodo="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m"))')"
+ts_puntual="${test_date}T08:05:00Z"
+ts_tardanza="${test_date}T08:35:00Z"
 serial="DEV-I3-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:8])')"
 
 echo "--- 1. Ingesta de marcaciones: D-001 puntual (08:05) y D-002 con tardanza de 35 min (08:35) ---"
@@ -60,7 +60,7 @@ echo "Gateway response: $resp"
 echo "--- 2. Verificacion de incidencias normativas trazables a R.S.G. 326-2017 ---"
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$today" "$deadline")" && INC="$inc_data" python3 - <<'PY'
+  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$test_date" "$deadline")" && INC="$inc_data" python3 - <<'PY'
 import json, os
 data = json.loads(os.environ["INC"])
 incidencias = data if isinstance(data, list) else data.get("incidencias", [])
@@ -87,7 +87,7 @@ justif_body="$(cat <<EOF
 {
   "ieId": "IE-001",
   "docentePin": "D-003",
-  "fechaOmision": "$today",
+  "fechaOmision": "$test_date",
   "motivo": "Fallo temporal de reloj biometrico en puerta",
   "documentoAdjunto": "informe_director_001.pdf"
 }

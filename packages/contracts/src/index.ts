@@ -11,6 +11,8 @@ export const ROUTING_ATTENDANCE = "attendance.events";
 export const ROUTING_CONSOLIDATED = "attendance.consolidated";
 export const ROUTING_INCIDENCE = "attendance.incidence";
 export const ROUTING_MASTER = "master.data";
+export const ROUTING_ALERTS = "alerts.*";
+export const ROUTING_ALERT_OPERATIONAL = "alerts.operational";
 
 export const QUEUE_ENGINE_ATTENDANCE = "engine.attendance";
 export const QUEUE_ENGINE_MASTER = "engine.master_replica";
@@ -65,6 +67,18 @@ export interface MasterDataChangedV1 {
   ieId: string | null;
   version: string;
   operation: "UPSERT" | "DELETE";
+}
+
+/** OperationalAlert v1 (I-7, ADR-008, Esc-07) */
+export interface OperationalAlertV1 {
+  eventId: string;
+  schemaVersion: 1;
+  tipo: "ReplicaStale" | "LinkCut" | "ServiceDown" | "DLQMessage" | "CriticalIncidence" | string;
+  severidad: "INFO" | "WARNING" | "CRITICAL";
+  origen: string;
+  mensaje: string;
+  metadata?: Record<string, unknown>;
+  timestamp: string;
 }
 
 export const SCHEMA_VERSION = 1 as const;

@@ -33,4 +33,19 @@ describe("contratos base (walking skeleton)", () => {
       "2026-11-12T07:05:00.000Z",
     ]);
   });
+
+  it("OperationalAlertV1 valida estructura de alertas de observabilidad y resiliencia (ADR-008, Esc-07)", () => {
+    const alert = {
+      eventId: "alert-001",
+      schemaVersion: SCHEMA_VERSION,
+      tipo: "ReplicaStale",
+      severidad: "CRITICAL",
+      origen: "attendance-engine",
+      mensaje: "Réplica local no sincronizada en más de 24 horas",
+      metadata: { ieId: "IE-001", lagHours: 25 },
+      timestamp: new Date().toISOString(),
+    };
+    expect(alert.tipo).toBe("ReplicaStale");
+    expect(alert.severidad).toBe("CRITICAL");
+  });
 });
