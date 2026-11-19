@@ -3,7 +3,7 @@
 
 SHELL := /bin/bash
 
-.PHONY: up down logs ps measure verify verify-i2 verify-i3 verify-i4 verify-i5 verify-i6 verify-i7 test lint build typecheck
+.PHONY: up down logs ps measure verify verify-i2 verify-i3 verify-i4 verify-i5 verify-i6 verify-i7 verify-i8 test lint build typecheck
 
 ## Levanta TODO el stack de desarrollo con un solo comando (ajuste 5 de la Fase 4)
 up:
@@ -56,6 +56,10 @@ verify-i6:
 ## Comprueba observabilidad E2E (Tempo), notification-hub y RAG normativo (I-7)
 verify-i7:
 	bash scripts/verify-i7.sh
+
+## Comprueba k3d, IaC (Terraform/Helm), CI/CD completo y presupuesto de recursos (I-8)
+verify-i8:
+	bash scripts/verify-i8.sh
 
 test:
 	pnpm -r --if-present test

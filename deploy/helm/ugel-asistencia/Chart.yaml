@@ -1,0 +1,14 @@
+apiVersion: v2
+name: ugel-asistencia
+description: Helm chart para el Sistema de Asistencia Docente - UGEL Huamanga (ADR-006)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - attendance
+  - ugel
+  - minedu
+  - biometric
+  - microservices
+maintainers:
+  - name: UGEL Huamanga Core Team

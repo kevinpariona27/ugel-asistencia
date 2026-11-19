@@ -1,0 +1,141 @@
+# Default values for ugel-asistencia.
+# This is a YAML-formatted file.
+
+profile: demo # "demo" aplica el Ajuste 8 (huella reducida <= 2 GiB total)
+
+global:
+  namespace: ugel-asistencia
+  imagePullPolicy: IfNotPresent
+  environment: production-equivalent
+
+# Configuración de base de datos PostgreSQL
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  port: 5432
+  database: ugel_attendance
+  user: ugel_user
+  password: ugel_secure_password_2026
+  resources:
+    limits:
+      memory: 256Mi
+      cpu: 250m
+    requests:
+      memory: 128Mi
+      cpu: 50m
+
+# Configuración de broker RabbitMQ
+rabbitmq:
+  enabled: true
+  image: rabbitmq:3.13-alpine
+  amqpPort: 5672
+  mgmtPort: 15672
+  user: ugel_guest
+  password: ugel_guest_password
+  resources:
+    limits:
+      memory: 256Mi
+      cpu: 250m
+    requests:
+      memory: 128Mi
+      cpu: 50m
+
+# Microservicios del dominio
+services:
+  biometricGateway:
+    name: biometric-gateway
+    image: ugel/biometric-gateway:latest
+    port: 3001
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 160Mi
+        cpu: 200m
+      requests:
+        memory: 96Mi
+        cpu: 50m
+
+  attendanceEngine:
+    name: attendance-engine
+    image: ugel/attendance-engine:latest
+    port: 3002
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 160Mi
+        cpu: 200m
+      requests:
+        memory: 96Mi
+        cpu: 50m
+
+  institutionDirectory:
+    name: institution-directory
+    image: ugel/institution-directory:latest
+    port: 3003
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 160Mi
+        cpu: 200m
+      requests:
+        memory: 96Mi
+        cpu: 50m
+
+  reportingAndAnalytics:
+    name: reporting-and-analytics
+    image: ugel/reporting-and-analytics:latest
+    port: 3004
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 160Mi
+        cpu: 200m
+      requests:
+        memory: 96Mi
+        cpu: 50m
+
+  notificationHub:
+    name: notification-hub
+    image: ugel/notification-hub:latest
+    port: 3005
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 160Mi
+        cpu: 200m
+      requests:
+        memory: 96Mi
+        cpu: 50m
+
+  normativeRagAssistant:
+    name: normative-rag-assistant
+    image: ugel/normative-rag-assistant:latest
+    port: 8000
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 128Mi
+        cpu: 200m
+      requests:
+        memory: 64Mi
+        cpu: 50m
+
+  webPortal:
+    name: web-portal
+    image: ugel/web-portal:latest
+    port: 8080
+    replicas: 1
+    healthPath: /health
+    resources:
+      limits:
+        memory: 128Mi
+        cpu: 100m
+      requests:
+        memory: 48Mi
+        cpu: 25m

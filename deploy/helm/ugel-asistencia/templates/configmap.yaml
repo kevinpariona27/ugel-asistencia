@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ugel-app-config
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    {{- include "ugel-asistencia.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.global.environment }}
+  PORT_GATEWAY: "3001"
+  PORT_ENGINE: "3002"
+  PORT_DIRECTORY: "3003"
+  PORT_REPORTING: "3004"
+  PORT_NOTIFICATION: "3005"
+  PORT_RAG: "8000"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: {{ .Values.postgres.database | quote }}
+  NORM_RAG_URL: "http://normative-rag-assistant:8000"
+  NOTIFICATION_HUB_URL: "http://notification-hub:3005"
