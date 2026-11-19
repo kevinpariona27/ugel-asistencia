@@ -8,6 +8,7 @@ export interface CacheEntry<T> {
 @Injectable()
 export class CacheService {
   private readonly store = new Map<string, CacheEntry<unknown>>();
+  private readonly inFlight = new Map<string, Promise<unknown>>();
   private hits = 0;
   private misses = 0;
 
@@ -31,6 +32,35 @@ export class CacheService {
       value,
       expiresAt: Date.now() + ttlSeconds * 1000,
     });
+  }
+
+  /**
+   * Patrón Singleflight / Coalescencia de peticiones:
+   * Evita el thundering herd / cache stampede cuando cientos de VUs
+   * consultan simultáneamente la misma clave agregada aún no cacheada.
+   */
+  async getOrFetch<T>(
+    key: string,
+    fetchFn: () => Promise<T>,
+    ttlSeconds = 300,
+  ): Promise<T> {
+    const cached = this.get<T>(key);
+    if (cached !== null) return cached;
+
+    let promise = this.inFlight.get(key) as Promise<T> | undefined;
+    if (!promise) {
+      promise = (async () => {
+        try {
+          const val = await fetchFn();
+          this.set(key, val, ttlSeconds);
+          return val;
+        } finally {
+          this.inFlight.delete(key);
+        }
+      })();
+      this.inFlight.set(key, promise);
+    }
+    return promise;
   }
 
   /**

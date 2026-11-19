@@ -30,49 +30,43 @@ class DashboardController {
   @Get("ugel")
   async consolidated(@Query("date") date?: string): Promise<unknown> {
     const cacheKey = `dash:ugel:${date ?? "all"}`;
-    const cached = this.cache.get(cacheKey);
-    if (cached) {
-      return { ...(cached as object), fromCache: true };
-    }
+    return this.cache.getOrFetch(cacheKey, async () => {
+      const pool = getPool();
+      const query = date
+        ? `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
+           FROM proy_consolidado
+           WHERE fecha = $1
+           ORDER BY ie_id`
+        : `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
+           FROM proy_consolidado
+           ORDER BY fecha DESC, ie_id ASC
+           LIMIT 200`;
+      const params = date ? [date] : [];
 
-    const pool = getPool();
-    const query = date
-      ? `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
-         FROM proy_consolidado
-         WHERE fecha = $1
-         ORDER BY ie_id`
-      : `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
-         FROM proy_consolidado
-         ORDER BY fecha DESC, ie_id ASC
-         LIMIT 200`;
-    const params = date ? [date] : [];
+      const { rows } = await pool.query(query, params);
 
-    const { rows } = await pool.query(query, params);
+      let totalPresentes = 0;
+      let totalFaltas = 0;
+      let sinDatosCount = 0;
 
-    let totalPresentes = 0;
-    let totalFaltas = 0;
-    let sinDatosCount = 0;
+      for (const r of rows) {
+        totalPresentes += Number(r.presentes);
+        totalFaltas += Number(r.faltas);
+        if (r.sin_datos) sinDatosCount++;
+      }
 
-    for (const r of rows) {
-      totalPresentes += Number(r.presentes);
-      totalFaltas += Number(r.faltas);
-      if (r.sin_datos) sinDatosCount++;
-    }
-
-    const result = {
-      generatedAt: new Date().toISOString(),
-      filtroFecha: date ?? null,
-      totalIes: rows.length,
-      resumen: {
-        totalPresentes,
-        totalFaltas,
-        iesSinDatos: sinDatosCount,
-      },
-      ies: rows,
-    };
-
-    this.cache.set(cacheKey, result, 300);
-    return result;
+      return {
+        generatedAt: new Date().toISOString(),
+        filtroFecha: date ?? null,
+        totalIes: rows.length,
+        resumen: {
+          totalPresentes,
+          totalFaltas,
+          iesSinDatos: sinDatosCount,
+        },
+        ies: rows,
+      };
+    }, 300);
   }
 
   @Get("ie/:ieId")
@@ -82,49 +76,42 @@ class DashboardController {
   ): Promise<unknown> {
     const targetDate = date ?? new Date().toISOString().slice(0, 10);
     const cacheKey = `dash:ie:${ieId}:${targetDate}`;
-    const cached = this.cache.get(cacheKey);
-    if (cached) {
-      return { ...(cached as object), fromCache: true };
-    }
+    return this.cache.getOrFetch(cacheKey, async () => {
+      const pool = getPool();
+      const { rows } = await pool.query(
+        `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
+         FROM proy_consolidado
+         WHERE ie_id = $1 AND fecha = $2`,
+        [ieId, targetDate],
+      );
 
-    const pool = getPool();
-    const { rows } = await pool.query(
-      `SELECT ie_id, fecha, presentes, faltas, total, sin_datos, updated_at
-       FROM proy_consolidado
-       WHERE ie_id = $1 AND fecha = $2`,
-      [ieId, targetDate],
-    );
-
-    let result: unknown;
-    if (rows.length > 0) {
-      const r = rows[0];
-      result = {
-        generatedAt: new Date().toISOString(),
-        ieId: r.ie_id,
-        fecha: r.fecha,
-        presentes: Number(r.presentes),
-        faltas: Number(r.faltas),
-        total: Number(r.total),
-        sin_datos: Boolean(r.sin_datos),
-        updatedAt: r.updated_at,
-      };
-    } else {
-      // RF-12 / HU-01: Estado "sin datos" explícito
-      result = {
-        generatedAt: new Date().toISOString(),
-        ieId,
-        fecha: targetDate,
-        presentes: 0,
-        faltas: 0,
-        total: 0,
-        sin_datos: true,
-        estado: "SIN_DATOS",
-        mensaje: "Sin marcaciones consolidadas para el periodo (RF-12, HU-01)",
-      };
-    }
-
-    this.cache.set(cacheKey, result, 300);
-    return result;
+      if (rows.length > 0) {
+        const r = rows[0];
+        return {
+          generatedAt: new Date().toISOString(),
+          ieId: r.ie_id,
+          fecha: r.fecha,
+          presentes: Number(r.presentes),
+          faltas: Number(r.faltas),
+          total: Number(r.total),
+          sin_datos: Boolean(r.sin_datos),
+          updatedAt: r.updated_at,
+        };
+      } else {
+        // RF-12 / HU-01: Estado "sin datos" explícito
+        return {
+          generatedAt: new Date().toISOString(),
+          ieId,
+          fecha: targetDate,
+          presentes: 0,
+          faltas: 0,
+          total: 0,
+          sin_datos: true,
+          estado: "SIN_DATOS",
+          mensaje: "Sin marcaciones consolidadas para el periodo (RF-12, HU-01)",
+        };
+      }
+    }, 300);
   }
 }
 
@@ -227,6 +214,47 @@ class ReportController {
       [ieId],
     );
     return { ieId, count: rows.length, reports: rows };
+  }
+
+  /**
+   * Esc-05: Generación masiva de Formatos 01 y 02 para las 93 II.EE. en < 1 minuto.
+   */
+  @Get("batch-generate/:periodo")
+  async batchGenerate(
+    @Param("periodo") periodo: string,
+    @Query("limit") limitStr?: string,
+  ) {
+    const total = limitStr ? Math.min(parseInt(limitStr, 10), 93) : 93;
+    const start = performance.now();
+    const latencies: number[] = [];
+
+    const promises = Array.from({ length: total }, async (_, i) => {
+      const ieId = `IE-${String(i + 1).padStart(3, "0")}`;
+      const t0 = performance.now();
+      const [f01, f02] = await Promise.all([
+        this.formatsGenerator.generateFormato01(ieId, periodo),
+        this.formatsGenerator.generateFormato02(ieId, periodo),
+      ]);
+      const elapsed = performance.now() - t0;
+      latencies.push(elapsed);
+      return { ieId, f01Docentes: f01.totalDocentes, f02Filas: f02.filas.length };
+    });
+
+    const results = await Promise.all(promises);
+    const durationMs = Math.round(performance.now() - start);
+    latencies.sort((a, b) => a - b);
+    const p95 = Math.round(latencies[Math.floor(latencies.length * 0.95)] || 0);
+
+    return {
+      periodo,
+      totalIes: total,
+      generatedPairs: results.length,
+      durationMs,
+      durationSeconds: parseFloat((durationMs / 1000).toFixed(2)),
+      p95Ms: p95,
+      compliantUnder1Min: durationMs < 60000,
+      note: "Esc-05: Generación de 93 pares de Formatos 01/02 en < 1 min",
+    };
   }
 }
 
