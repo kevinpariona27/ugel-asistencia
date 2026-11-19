@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
-import { createHmac } from "crypto";
+import { createHmac, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { getPool, type Usuario, type AuditoriaAcceso } from "./db";
 
 export interface TokenPayload {
@@ -11,7 +12,24 @@ export interface TokenPayload {
   exp: number;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "ugel_dev_secret_key_2026_jwt";
+export function requireSigningSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || Buffer.byteLength(secret.trim()) < 32) {
+    throw new Error("JWT_SECRET must be explicitly configured with at least 32 bytes");
+  }
+  return secret;
+}
+
+const deriveKey = promisify(scrypt);
+
+async function passwordMatches(password: unknown, encoded: unknown): Promise<boolean> {
+  if (typeof password !== "string" || password.length === 0 || Buffer.byteLength(password) > 1024 ||
+      typeof encoded !== "string") return false;
+  const match = /^scrypt:([a-f0-9]{32}):([a-f0-9]{128})$/.exec(encoded);
+  if (!match) return false;
+  const actual = (await deriveKey(password, Buffer.from(match[1], "hex"), 64)) as Buffer;
+  return timingSafeEqual(actual, Buffer.from(match[2], "hex"));
+}
 
 @Injectable()
 export class AuthService {
@@ -29,7 +47,7 @@ export class AuthService {
       exp: Math.floor(Date.now() / 1000) + 86400 * 7, // 7 días
     };
     const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const signature = createHmac("sha256", JWT_SECRET)
+    const signature = createHmac("sha256", requireSigningSecret())
       .update(`${header}.${body}`)
       .digest("base64url");
     return `${header}.${body}.${signature}`;
@@ -44,7 +62,7 @@ export class AuthService {
       throw new UnauthorizedException("Formato de token no válido");
     }
     const [header, body, signature] = parts;
-    const expectedSig = createHmac("sha256", JWT_SECRET)
+    const expectedSig = createHmac("sha256", requireSigningSecret())
       .update(`${header}.${body}`)
       .digest("base64url");
 
@@ -62,14 +80,14 @@ export class AuthService {
   /**
    * Autenticación contra usuarios preconfigurados.
    */
-  async login(email: string, passwordHashOrPlain: string): Promise<{ token: string; user: Usuario }> {
+  async login(email: string, password: unknown): Promise<{ token: string; user: Usuario }> {
     const pool = getPool();
     const res = await pool.query(
       `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE email = $1`,
       [email],
     );
 
-    if (res.rows.length === 0) {
+    if (!await passwordMatches(password, res.rows[0]?.password_hash)) {
       throw new UnauthorizedException("Credenciales no válidas");
     }
 

@@ -19,7 +19,7 @@ import {
   type Consentimiento,
   LEGAL_CONSENT_TEXT_LEY_29733,
 } from "./db";
-import { AuthService } from "./auth.service";
+import { AuthService, requireSigningSecret } from "./auth.service";
 import { MasterPublisherService } from "./publisher.service";
 import { RbacGuard, Roles, RequireIeScope } from "./rbac.guard";
 import { randomUUID } from "crypto";
@@ -30,7 +30,7 @@ class AuthController {
 
   @Post("login")
   async login(@Body() body: { email: string; password?: string }) {
-    return await this.authService.login(body.email, body.password ?? "ugel2026");
+    return await this.authService.login(body.email, body.password);
   }
 }
 
@@ -230,6 +230,7 @@ class HealthController {
 export class AppModule {}
 
 async function bootstrap() {
+  requireSigningSecret();
   await ensureSchema();
   const app = await NestFactory.create(AppModule);
   app.enableCors();

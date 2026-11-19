@@ -231,18 +231,23 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     ON CONFLICT (serial) DO NOTHING;
   `);
 
-  // 8. Seed de Usuarios para RBAC (Esc-04)
-  // Password dev: 'ugel2026' -> SHA-256: 'a1b2c3d4...'
-  await p.query(`
-    INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES
-      ('admin@ugel.gob.pe', 'sha256:ugel2026', 'Admin Sistema', 'ADMINISTRADOR', NULL),
-      ('especialista@ugel.gob.pe', 'sha256:ugel2026', 'Especialista UGEL', 'ESPECIALISTA_UGEL', NULL),
-      ('director.ie001@ugel.gob.pe', 'sha256:ugel2026', 'Director IE 001', 'DIRECTOR_IE', 'IE-001'),
-      ('director.ie002@ugel.gob.pe', 'sha256:ugel2026', 'Director IE 002', 'DIRECTOR_IE', 'IE-002'),
-      ('docente.d001@ugel.gob.pe', 'sha256:ugel2026', 'Docente 01', 'DOCENTE', 'IE-001')
-    ON CONFLICT (email) DO UPDATE
-      SET rol = EXCLUDED.rol, ie_scope = EXCLUDED.ie_scope;
-  `);
+  // Seed synthetic accounts only when explicitly configured; never overwrite existing accounts.
+  const demoHash = process.env.DEMO_ACCOUNT_SCRYPT_HASH;
+  if (demoHash) {
+    if (!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(demoHash)) {
+      throw new Error("DEMO_ACCOUNT_SCRYPT_HASH must be a valid scrypt hash");
+    }
+    await p.query(`
+      INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES
+        ('admin@ugel.gob.pe', $1, 'Admin Sistema', 'ADMINISTRADOR', NULL),
+        ('especialista@ugel.gob.pe', $1, 'Especialista UGEL', 'ESPECIALISTA_UGEL', NULL),
+        ('director.ie001@ugel.gob.pe', $1, 'Director IE 001', 'DIRECTOR_IE', 'IE-001'),
+        ('director.ie002@ugel.gob.pe', $1, 'Director IE 002', 'DIRECTOR_IE', 'IE-002'),
+        ('docente.d001@ugel.gob.pe', $1, 'Docente 01', 'DOCENTE', 'IE-001')
+      ON CONFLICT (email) DO NOTHING
+
+    `, [demoHash]);
+  }
 
   // 9. Seed de Consentimientos (Ley 29733)
   // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.

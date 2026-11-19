@@ -122,6 +122,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/directory
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      JWT_SECRET: ${JWT_SECRET:-}
+      DEMO_ACCOUNT_SCRYPT_HASH: ${DEMO_ACCOUNT_SCRYPT_HASH:-}
       PORT: 3003
     volumes:
       - .:/workspace
