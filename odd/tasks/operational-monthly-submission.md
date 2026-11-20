@@ -14,7 +14,7 @@ Source: SDD operational portal specification in the sibling specification reposi
 - [x] T1 · S1–S2 · Inline · Domain behavior: accept or replay a monthly submission, reject replacements and out-of-scope actors.
 - [x] T2 · S1–S3, S5 · Inline · Persist submission and history atomically, expose scoped operations, verify stable receipt, version ownership, concurrent retries, and access on PostgreSQL and HTTP.
 - [x] T3 · S3 · Inline · Connect the Director and Personal views to authenticated operations.
-- [ ] T4 · S4 · Pending route · Record a decision and reconcile the resulting consolidation.
+- [x] T4 · S4 · Inline · Record a decision and reconcile the resulting consolidation.
 
 ## Log
 - L1: “muy bien continuemos con todo eso”
@@ -23,3 +23,4 @@ Source: SDD operational portal specification in the sibling specification reposi
 - L4: T1 closed. Domain behavior verified with 6 assertions in monthly-submission.spec.ts. Work unit committed. Ready for T2 persistence and HTTP exposure.
 - L5: T2 closed. PostgreSQL persistence (remisiones_mensuales, remisiones_historial) implemented in reporting service. Verified with 10 new Vitest tests (7 service, 3 controller) and live HTTP verification against container: initial submission creates receipt (REC-IE-001-2026-11-2F352E2CDF4C), replay returns identical receipt and records REPLAYED in history, version conflict returns 409, cross-IE unauthorized access returns 403, and Personal inbox lists pending remisiones. Work unit committed. Ready for T3 frontend integration.
 - L6: T3 closed. Implemented OperationalPortal.jsx with DirectorOperationalView (modal confirmation, receipt card, audit history, scoped headers) and PersonalOperationalView (received submissions table, reload capability). Tested with 3 new automated SSR tests in operational-portal.test.mjs (all passing), production build verified (437ms), deployed and live at http://localhost:8080. Work unit committed. Ready for T4 decision recording and consolidation reconciliation.
+- L7: T4 closed. Implemented resolverSolicitudConRol in PermissionsService with RBAC validation (rejecting non-Personal roles with 403) and incidence resolution linking to discount engine. Reconciled consolidation: approval transitions incidence to JUSTIFICADA and eliminates absence discount (verified in test/reconciliation.spec.ts, 12/12 passing). Work unit committed. Feature closed.

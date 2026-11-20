@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, ForbiddenException } from "@nestjs/common";
+import type { Pool } from "pg";
 import { getPool } from "./db";
 
 export interface PermisoSolicitud {
@@ -24,8 +25,14 @@ export interface JustificacionOmisionSolicitud {
 
 @Injectable()
 export class PermissionsService {
+  constructor(private readonly pool?: Pool) {}
+
+  private getDb(): Pool {
+    return this.pool ?? getPool();
+  }
+
   async registrarPermiso(solicitud: PermisoSolicitud): Promise<number> {
-    const pool = getPool();
+    const pool = this.getDb();
     const res = await pool.query(
       `INSERT INTO permisos_justificaciones (
          ie_id, docente_pin, tipo, fecha_inicio, fecha_fin, motivo,
@@ -55,7 +62,7 @@ export class PermissionsService {
     solicitud: JustificacionOmisionSolicitud,
     ahora = new Date(),
   ): Promise<{ id: number; admisible: boolean; mensaje: string }> {
-    const pool = getPool();
+    const pool = this.getDb();
     const omisionEndOfDay = new Date(`${solicitud.fechaOmision}T23:59:59.999Z`);
     const limite24h = new Date(omisionEndOfDay.getTime() + 24 * 3600 * 1000);
 
@@ -93,8 +100,9 @@ export class PermissionsService {
     id: number,
     decision: "APROBADO" | "RECHAZADO",
     aprobadoPor: string,
+    motivoResolucion?: string,
   ): Promise<void> {
-    const pool = getPool();
+    const pool = this.getDb();
     const res = await pool.query(
       `UPDATE permisos_justificaciones
        SET estado = $1, aprobado_at = now(), aprobado_por = $2
@@ -106,13 +114,33 @@ export class PermissionsService {
     if (res.rows.length > 0 && decision === "APROBADO") {
       const r = res.rows[0];
       if (r.tipo === "JUSTIFICACION_OMISION") {
+        const obs = motivoResolucion ?? "Omisión justificada formalmente por director";
         await pool.query(
           `UPDATE incidencias
-           SET estado = 'JUSTIFICADA', observacion = 'Omisión justificada formalmente por director'
-           WHERE ie_id = $1 AND docente_pin = $2 AND fecha = $3`,
-          [r.ie_id, r.docente_pin, r.fecha_inicio],
+           SET estado = 'JUSTIFICADA', observacion = $1
+           WHERE ie_id = $2 AND docente_pin = $3 AND fecha = $4`,
+          [obs, r.ie_id, r.docente_pin, r.fecha_inicio],
         );
       }
     }
+  }
+
+  async resolverSolicitudConRol(
+    actor: { id: string; role: string },
+    id: number,
+    decision: "APROBADO" | "RECHAZADO",
+    aprobadoPor: string,
+    motivoResolucion?: string,
+  ): Promise<void> {
+    if (
+      actor.role !== "ESPECIALISTA_UGEL" &&
+      actor.role !== "ADMINISTRADOR" &&
+      actor.role !== "PERSONAL"
+    ) {
+      throw new ForbiddenException(
+        "Solo Personal o Especialistas de UGEL pueden resolver incidencias formales (S4)",
+      );
+    }
+    await this.resolverSolicitud(id, decision, aprobadoPor, motivoResolucion);
   }
 }

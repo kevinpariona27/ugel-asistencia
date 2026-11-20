@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Req } from "@nestjs/common";
 import { PermissionsService, type PermisoSolicitud, type JustificacionOmisionSolicitud } from "./permissions.service";
 import { DiscountEngine } from "./discount-engine";
 import { ReplicaService } from "./replica.service";
@@ -26,9 +26,12 @@ export class AttendanceController {
   @Post("permissions/:id/resolve")
   async resolver(
     @Param("id") id: string,
-    @Body() body: { decision: "APROBADO" | "RECHAZADO"; aprobadoPor: string },
+    @Body() body: { decision: "APROBADO" | "RECHAZADO"; aprobadoPor: string; motivo?: string },
+    @Req() req: any,
   ) {
-    await this.permissions.resolverSolicitud(Number(id), body.decision, body.aprobadoPor);
+    const role = req?.headers?.["x-user-role"] ?? "ESPECIALISTA_UGEL";
+    const actor = { id: body.aprobadoPor, role: String(role) };
+    await this.permissions.resolverSolicitudConRol(actor, Number(id), body.decision, body.aprobadoPor, body.motivo);
     return { id: Number(id), estado: body.decision };
   }
 

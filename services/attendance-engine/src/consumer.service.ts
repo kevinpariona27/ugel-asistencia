@@ -62,7 +62,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
 
   private async handle(msg: amqplib.ConsumeMessage): Promise<void> {
     try {
-      const ev = JSON.parse(msg.content.toString()) as AttendanceEventV1;
+      const ev = JSON.parse(msg.content.toString()) as AttendanceEventV1 & { traceparent?: string };
       const headerTrace = msg.properties.headers?.traceparent;
       if (!ev.traceparent && headerTrace) {
         ev.traceparent = String(headerTrace);
@@ -75,7 +75,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async processEvent(ev: AttendanceEventV1): Promise<void> {
+  private async processEvent(ev: AttendanceEventV1 & { traceparent?: string }): Promise<void> {
     const pool = getPool();
     const client = await pool.connect();
     const day = ev.deviceTimestamp.slice(0, 10);
