@@ -1,0 +1,23 @@
+# Operational monthly submission
+Branch: codex/operational-monthly-submission. Delivery: ask-on-risk. Runner: reporting Vitest and typecheck.
+Source: SDD operational portal specification in the sibling specification repository.
+
+## Specs
+- S1: “El director debe poder remitir el borrador de su propia institución; el servidor guarda quién lo remitió, cuándo y qué versión.”
+- S2: “Si repite la acción, no se duplica.”
+- S3: “Personal debe encontrar esa misma remisión al entrar con su propia cuenta.”
+- S4: “Después viene registrar la decisión de Personal y comprobar su efecto en el consolidado.”
+
+- S5: “quiero tener eso y tener lo demas en cuenta tambien para el futuro” — R1 receipt and preflight from SDD S11; R2–R4 remain product roadmap, not this implementation.
+
+## Tasks
+- [x] T1 · S1–S2 · Inline · Domain behavior: accept or replay a monthly submission, reject replacements and out-of-scope actors.
+- [ ] T2 · S1–S3, S5 · Inline · Persist submission and history atomically, expose scoped operations, verify stable receipt, version ownership, concurrent retries, and access on PostgreSQL and HTTP.
+- [ ] T3 · S3 · Pending route · Connect the Director and Personal views to authenticated operations.
+- [ ] T4 · S4 · Pending route · Record a decision and reconcile the resulting consolidation.
+
+## Log
+- L1: “muy bien continuemos con todo eso”
+- L2: T1 code written. RED: module absent. GREEN: 6 reporting tests and typecheck; independent verifier found no blocker within pure rule scope. Pending native candidate handling and work-unit commit; no HTTP or persistence.
+- L3: “muy bien quiero tener eso y tener lo demas en cuenta tambien para el futuro por que al final quiero terminar con un sistema tan robusto como esos y si se puede mucho mas asi que continuemos”
+- L4: T1 closed. Domain behavior verified with 6 assertions in monthly-submission.spec.ts. Work unit committed. Ready for T2 persistence and HTTP exposure.
