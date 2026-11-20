@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-
+import { OperationalPortal } from "./OperationalPortal.jsx";
 import { DirectorQueue } from "./DirectorQueue.jsx";
-
 import { WorkflowDemo } from "./WorkflowDemo.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:3004";
@@ -76,36 +75,44 @@ export default function App() {
 export function Dashboard({ ies, status, connected, event }) {
   return (
     <main>
-      <h1>UGEL Huamanga — Asistencia Docente</h1>
+      <h1>UGEL Huamanga — Sistema de Asistencia</h1>
       <p className="live">Canal en vivo: <strong>{connected ? "Conectado" : "Sin conexión"}</strong>
         {event && <> · Último evento: {event.ieId} · {displayTime(event.time)}</>}
       </p>
-      {status === "error" && <p role="status">{ies.length ? "No se pudo actualizar; se muestran los últimos datos disponibles." : "No se pudo cargar la asistencia."}</p>}
-      <DirectorQueue />
-      <WorkflowDemo />
-      <h2>Resumen de asistencia</h2>
-      <table>
-        <thead><tr>
-          <th>II.EE.</th><th>Fecha</th><th>Presentes</th><th>Faltas</th><th>Total</th><th>Actualización (Lima)</th>
-        </tr></thead>
-        <tbody>
-          {ies.map((row) => {
-            const date = /^(\d{4})-(\d{2})-(\d{2})/.exec(row.fecha);
-            return (
-              <tr key={`${row.ie_id}-${row.fecha}`}>
-                <td>{row.ie_id}</td><td>{date ? `${date[3]}/${date[2]}/${date[1]}` : "No disponible"}</td>
-                {row.sin_datos === false
-                  ? <><td>{row.presentes}</td><td>{row.faltas}</td><td>{row.total}</td></>
-                  : <td colSpan={3}>Sin datos</td>}
-                <td>{displayTime(row.updated_at)}</td>
-              </tr>
-            );
-          })}
-          {ies.length === 0 && status !== "error" && (
-            <tr><td colSpan={6}>{status === "loading" ? "Cargando asistencia…" : "No hay registros de asistencia."}</td></tr>
-          )}
-        </tbody>
-      </table>
+
+      {/* Portal Operativo Real Persistente (T3 / S1-S4, S11) */}
+      <OperationalPortal />
+
+      <section className="dashboard-secondary">
+        <h2>Monitoreo consolidado de II.EE.</h2>
+        {status === "error" && <p role="status">{ies.length ? "No se pudo actualizar; se muestran los últimos datos disponibles." : "No se pudo cargar la asistencia."}</p>}
+        <table>
+          <thead><tr>
+            <th>II.EE.</th><th>Fecha</th><th>Presentes</th><th>Faltas</th><th>Total</th><th>Actualización (Lima)</th>
+          </tr></thead>
+          <tbody>
+            {ies.map((row) => {
+              const date = /^(\d{4})-(\d{2})-(\d{2})/.exec(row.fecha);
+              return (
+                <tr key={`${row.ie_id}-${row.fecha}`}>
+                  <td>{row.ie_id}</td><td>{date ? `${date[3]}/${date[2]}/${date[1]}` : "No disponible"}</td>
+                  {row.sin_datos === false
+                    ? <><td>{row.presentes}</td><td>{row.faltas}</td><td>{row.total}</td></>
+                    : <td colSpan={3}>Sin datos</td>}
+                  <td>{displayTime(row.updated_at)}</td>
+                </tr>
+              );
+            })}
+            {ies.length === 0 && status !== "error" && (
+              <tr><td colSpan={6}>{status === "loading" ? "Cargando asistencia…" : "No hay registros de asistencia."}</td></tr>
+            )}
+          </tbody>
+        </table>
+
+        {/* Componentes de simulación previa */}
+        <DirectorQueue />
+        <WorkflowDemo />
+      </section>
     </main>
   );
 }

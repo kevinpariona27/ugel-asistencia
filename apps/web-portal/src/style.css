@@ -1,19 +1,363 @@
 :root {
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: #172b42;
   background: #f3f6fa;
   line-height: 1.5;
+  --blue: #123c63;
+  --blue-hover: #0e2f4f;
+  --line: #cbd6e2;
+  --quiet: #415770;
+  --bg-card: #ffffff;
+  --focus-ring: #216eb4;
 }
 
 main {
-  max-width: 68rem;
+  max-width: 72rem;
   overflow-x: auto;
   margin: clamp(1rem, 4vw, 3rem) auto;
   padding: clamp(1rem, 4vw, 2rem);
 }
 
-h1 { margin: 0 0 0.5rem; font-size: clamp(1.35rem, 3vw, 2rem); }
+h1 { margin: 0 0 0.5rem; font-size: clamp(1.35rem, 3vw, 2rem); color: var(--blue); }
 .live { margin: 0 0 1.5rem; color: #40556c; overflow-wrap: anywhere; }
+
+/* Operational Portal Styles */
+.operational-portal-root {
+  margin-bottom: 2.5rem;
+}
+
+.role-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  padding: 0.5rem 0.75rem;
+  background: #e2ecf5;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+}
+
+.role-nav-label {
+  font-weight: 600;
+  color: var(--blue);
+  margin-right: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.role-tab {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #7790a9;
+  border-radius: 0.35rem;
+  background: white;
+  color: var(--blue);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.role-tab:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.role-tab.active {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+  font-weight: 600;
+}
+
+.portal-scope {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.portal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.portal-header h2 {
+  margin: 0.35rem 0 0.15rem;
+  font-size: 1.45rem;
+  color: var(--blue);
+}
+
+.portal-subtitle {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.badge-draft {
+  background: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeeba;
+}
+
+.badge-submitted {
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+}
+
+.badge-personal {
+  background: #d1ecf1;
+  color: #0c5460;
+  border: 1px solid #bee5eb;
+}
+
+.portal-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.portal-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.portal-controls select,
+.btn {
+  font: inherit;
+  min-height: 40px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.35rem;
+  border: 1px solid #7790a9;
+}
+
+.btn {
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.15s ease;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--blue-hover);
+}
+
+.btn-secondary {
+  background: white;
+  color: var(--blue);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #f0f4f8;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Cards & states */
+.submission-receipt-card {
+  background: #f8fbfe;
+  border: 1px solid #b8d5ed;
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+}
+
+.receipt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.receipt-header h3 {
+  margin: 0;
+  color: var(--blue);
+}
+
+.receipt-code {
+  font-family: monospace;
+  font-weight: 700;
+  background: #e1edf7;
+  color: #0c3860;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.25rem;
+  border: 1px solid #adcbe5;
+}
+
+.receipt-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+}
+
+.receipt-details dt {
+  font-weight: 600;
+  color: var(--quiet);
+}
+
+.receipt-details dd {
+  margin: 0;
+}
+
+.audit-history {
+  border-top: 1px solid #d5e5f2;
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+
+.audit-history h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.audit-history ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.88rem;
+  color: #2c3e50;
+}
+
+.draft-summary-card {
+  padding: 1.25rem 0;
+}
+
+.portal-actions {
+  margin-top: 1rem;
+}
+
+.portal-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  margin-top: 1rem;
+}
+
+.portal-table th,
+.portal-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.portal-table th {
+  background: #edf3f8;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.receipt-tag {
+  font-family: monospace;
+  background: #e9f0f6;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.2rem;
+  font-size: 0.88rem;
+}
+
+.loading-state,
+.empty-state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--quiet);
+  font-style: italic;
+}
+
+.alert-box {
+  padding: 0.75rem 1rem;
+  border-radius: 0.35rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.alert-box.error {
+  background: #fdf2f2;
+  color: #9b1c1c;
+  border: 1px solid #f8b4b4;
+}
+
+/* S10 Modal */
+.modal-dialog {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 1.5rem;
+  max-width: min(92vw, 32rem);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  background: white;
+}
+
+.modal-dialog[open] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+}
+
+.modal-dialog::backdrop {
+  background: rgba(16, 45, 73, 0.6);
+}
+
+.modal-card h3 {
+  margin-top: 0;
+  color: var(--blue);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+/* Secondary Dashboard Table */
+.dashboard-secondary {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 2px dashed var(--line);
+}
+
+.dashboard-secondary h2 {
+  font-size: 1.2rem;
+  color: var(--quiet);
+  margin-bottom: 1rem;
+}
 
 table {
   width: 100%;
@@ -22,9 +366,10 @@ table {
   border-spacing: 0;
   box-sizing: border-box;
   background: white;
+  min-width: 34rem;
+  table-layout: fixed;
 }
 
-table { min-width: 34rem; table-layout: fixed; }
 thead { background: #e7eef6; }
 th, td { padding: 0.65rem 0.8rem; text-align: left; }
 th:nth-child(2), td:nth-child(2) { width: 34%; }
