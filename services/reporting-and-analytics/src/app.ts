@@ -10,6 +10,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
 } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -20,6 +21,49 @@ import { CacheService } from "./cache.service";
 import { FormatsGenerator } from "./format-generator";
 import { ExportService } from "./export.service";
 import { getPool, ensureSchema } from "./db";
+import { MonthlySubmissionService, type ActorContext } from "./monthly-submission.service";
+
+@Controller("api/v1/submissions/monthly")
+export class MonthlySubmissionController {
+  constructor(
+    @Inject(MonthlySubmissionService)
+    private readonly submissionService: MonthlySubmissionService,
+  ) {}
+
+  private extractActor(req: any): ActorContext {
+    // S1: Identidad y alcance derivados del contexto autenticado (headers del gateway o proxy)
+    const id = req.headers?.["x-user-id"] ?? req.user?.id ?? "anonymous";
+    const role = req.headers?.["x-user-role"] ?? req.user?.rol ?? req.user?.role ?? "UNKNOWN";
+    const institution =
+      req.headers?.["x-user-institution"] ?? req.user?.ie_id ?? req.user?.institution ?? null;
+    return { id: String(id), role: String(role), institution: institution ? String(institution) : null };
+  }
+
+  @Post()
+  async submit(
+    @Req() req: any,
+    @Body() body: { institution: string; period: string; version: string },
+  ) {
+    const actor = this.extractActor(req);
+    return await this.submissionService.submitMonthlyClose(actor, body);
+  }
+
+  @Get(":institution/:period")
+  async getOne(
+    @Req() req: any,
+    @Param("institution") institution: string,
+    @Param("period") period: string,
+  ) {
+    const actor = this.extractActor(req);
+    return await this.submissionService.getSubmission(actor, institution, period);
+  }
+
+  @Get()
+  async list(@Req() req: any, @Query("period") period?: string) {
+    const actor = this.extractActor(req);
+    return await this.submissionService.listSubmissions(actor, period);
+  }
+}
 
 @Controller("api/v1/dashboards")
 class DashboardController {
@@ -288,8 +332,20 @@ class HealthController {
 }
 
 @Module({
-  controllers: [DashboardController, ReportController, CacheController, HealthController],
-  providers: [ProjectionService, CacheService, FormatsGenerator, ExportService],
+  controllers: [
+    DashboardController,
+    ReportController,
+    CacheController,
+    HealthController,
+    MonthlySubmissionController,
+  ],
+  providers: [
+    ProjectionService,
+    CacheService,
+    FormatsGenerator,
+    ExportService,
+    MonthlySubmissionService,
+  ],
 })
 export class AppModule {}
 
@@ -316,4 +372,6 @@ async function bootstrap() {
     },
   );
 }
-bootstrap();
+if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+  bootstrap();
+}

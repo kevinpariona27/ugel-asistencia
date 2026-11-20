@@ -81,5 +81,25 @@ export async function ensureSchema(): Promise<void> {
       generado_por text NOT NULL DEFAULT 'SISTEMA',
       generado_at timestamptz NOT NULL DEFAULT now()
     );
+
+    CREATE TABLE IF NOT EXISTS remisiones_mensuales (
+      id serial PRIMARY KEY,
+      institution text NOT NULL,
+      period text NOT NULL,
+      version text NOT NULL,
+      submitted_by text NOT NULL,
+      submitted_at timestamptz NOT NULL,
+      receipt text NOT NULL,
+      UNIQUE (institution, period)
+    );
+
+    CREATE TABLE IF NOT EXISTS remisiones_historial (
+      id serial PRIMARY KEY,
+      submission_id int NOT NULL REFERENCES remisiones_mensuales(id) ON DELETE CASCADE,
+      action text NOT NULL,
+      actor_id text NOT NULL,
+      actor_role text NOT NULL,
+      recorded_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
 }
