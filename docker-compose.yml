@@ -185,6 +185,7 @@ services:
     working_dir: /workspace
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/notification-hub start"
     environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/notif
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       # Valor solo para desarrollo local; en otros entornos defínalo fuera del repositorio.
@@ -202,6 +203,8 @@ services:
       retries: 6
       start_period: 30s
     depends_on:
+      postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 

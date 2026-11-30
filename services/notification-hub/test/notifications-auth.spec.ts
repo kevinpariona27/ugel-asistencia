@@ -8,6 +8,10 @@ const ALERTS_TOKEN = "test-alerts-token-0123456789abcdef01234567";
 process.env.JWT_SECRET = JWT_SECRET;
 process.env.ALERTS_SERVICE_TOKEN = ALERTS_TOKEN;
 
+const query = vi.hoisted(() => vi.fn());
+vi.mock("pg", () => ({ Pool: vi.fn(() => ({ query })) }));
+process.env.DATABASE_URL = "postgres://u:p@localhost:5432/notif";
+
 vi.mock("../src/consumer.service", () => ({
   NotifConsumer: class {
     published: unknown[] = [];
@@ -19,7 +23,6 @@ vi.mock("../src/consumer.service", () => ({
 
 const { NestFactory } = await import("@nestjs/core");
 const { AppModule } = await import("../src/app.module");
-const { AuditService } = await import("../src/audit.service");
 
 function token(rol: string, ieScope: string | null) {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -31,13 +34,12 @@ function token(rol: string, ieScope: string | null) {
 
 let app: INestApplication;
 let baseUrl: string;
-let audit: InstanceType<typeof AuditService>;
 
 beforeAll(async () => {
+  query.mockResolvedValue({ rows: [] });
   app = await NestFactory.create(AppModule, { logger: false });
   await app.listen(0, "127.0.0.1");
   baseUrl = await app.getUrl();
-  audit = app.get(AuditService);
 });
 afterAll(async () => {
   await app.close();
@@ -84,26 +86,23 @@ describe("notification-hub authentication (SR-1, SR-9)", () => {
     expect((await call("POST", url, { authorization: token("ADMINISTRADOR", null) }, body)).status).toBe(201);
   });
 
-  it("audits denied attempts with the directory audit columns", async () => {
-    const before = audit.rows().length;
+  it("audits denied attempts durably with the directory audit columns", async () => {
+    query.mockClear();
     await call("GET", "/api/v1/notifications", { authorization: token("DOCENTE", "IE-001") });
     await call("GET", "/api/v1/notifications");
-    const added = audit.rows().slice(before);
-    expect(added).toHaveLength(2);
-    expect(added[0]).toMatchObject({ user_id: 7, rol: "DOCENTE", granted: false, target_ie: "IE-001" });
-    expect(added[1]).toMatchObject({ user_id: null, rol: null, granted: false });
-    for (const key of ["user_email", "action", "resource", "reason", "created_at"]) expect(added[0]).toHaveProperty(key);
+    const insertCalls = () => query.mock.calls.filter((c) => String(c[0]).includes("INSERT INTO auditoria_accesos"));
+    await vi.waitFor(() => expect(insertCalls()).toHaveLength(2));
+    const inserts = insertCalls();
+    expect(inserts[0][1]).toEqual([7, null, "DOCENTE", expect.any(String), "notifications", "IE-001", false, "role_or_ie_not_allowed"]);
+    expect(inserts[1][1].slice(0, 3)).toEqual([null, null, null]);
   });
 
-  it("never fails the request when the audit write throws", async () => {
-    const spy = vi.spyOn(audit as any, "store").mockImplementation(() => {
-      throw new Error("sink down");
-    });
+  it("never fails the request when the audit write fails", async () => {
+    query.mockRejectedValueOnce(new Error("db down"));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await call("GET", "/api/v1/notifications")).status).toBe(401);
-    expect(err).toHaveBeenCalled();
+    await vi.waitFor(() => expect(err).toHaveBeenCalled());
     err.mockRestore();
-    spy.mockRestore();
   });
 
   it("keeps /health public", async () => {
