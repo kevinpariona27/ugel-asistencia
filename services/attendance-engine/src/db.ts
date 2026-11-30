@@ -132,6 +132,19 @@ export async function ensureSchema(): Promise<void> {
       calculado_at           timestamptz NOT NULL DEFAULT now(),
       UNIQUE (periodo, ie_id, docente_pin)
     );
+
+    CREATE TABLE IF NOT EXISTS auditoria_accesos (
+      id serial PRIMARY KEY,
+      user_id integer,
+      user_email text,
+      rol text,
+      action text NOT NULL,
+      resource text NOT NULL,
+      target_ie text,
+      granted boolean NOT NULL,
+      reason text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
 
   // Semillas normativas R.S.G. 326-2017

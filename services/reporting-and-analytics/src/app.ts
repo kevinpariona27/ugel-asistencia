@@ -5,7 +5,6 @@ import {
   Controller,
   type CanActivate,
   type ExecutionContext,
-  ForbiddenException,
   Injectable,
   UseGuards,
   Get,
@@ -18,7 +17,6 @@ import {
   Query,
   Req,
   Res,
-  UnauthorizedException,
 } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
@@ -28,7 +26,8 @@ import { CacheService } from "./cache.service";
 import { FormatsGenerator } from "./format-generator";
 import { ExportService } from "./export.service";
 import { getPool, ensureSchema } from "./db";
-import { readOperationalActor } from "@ugel/contracts";
+import { authorize, buildAccessAudit, readActor, recordAccessAudit } from "@ugel/contracts";
+import { enforce, type AccessRequest } from "./access";
 import { MonthlySubmissionService, type ActorContext } from "./monthly-submission.service";
 
 @Controller("api/v1/submissions/monthly")
@@ -38,10 +37,9 @@ export class MonthlySubmissionController {
     private readonly submissionService: MonthlySubmissionService,
   ) {}
 
-  private extractActor(req: any): ActorContext {
-    const actor = readOperationalActor(req.headers?.authorization);
-    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
-    return actor;
+  /** REPORTES: UGEL staff and the director of the target IE; the service keeps the finer per-endpoint rules. */
+  private extractActor(req: any, institution?: unknown): Promise<ActorContext> {
+    return enforce(req, "REPORTES", institution);
   }
 
   @Post()
@@ -49,13 +47,13 @@ export class MonthlySubmissionController {
     @Req() req: any,
     @Body() body: { institution: string; period: string; version: string },
   ) {
-    const actor = this.extractActor(req);
+    const actor = await this.extractActor(req, body?.institution);
     return await this.submissionService.submitMonthlyClose(actor, body);
   }
 
   @Get(":institution/:period/version")
   async getVersion(@Req() req: any, @Param("institution") institution: string, @Param("period") period: string) {
-    return { report: await this.submissionService.getAvailableVersion(this.extractActor(req), institution, period) };
+    return { report: await this.submissionService.getAvailableVersion(await this.extractActor(req, institution), institution, period) };
   }
 
   @Get(":institution/:period/version/:version")
@@ -66,7 +64,7 @@ export class MonthlySubmissionController {
     @Param("period") period: string,
     @Param("version") version: string,
   ) {
-    return await this.submissionService.getVersionPreview(this.extractActor(req), institution, period, version);
+    return await this.submissionService.getVersionPreview(await this.extractActor(req, institution), institution, period, version);
   }
 
   @Get(":institution/:period")
@@ -75,25 +73,26 @@ export class MonthlySubmissionController {
     @Param("institution") institution: string,
     @Param("period") period: string,
   ) {
-    const actor = this.extractActor(req);
+    const actor = await this.extractActor(req, institution);
     return await this.submissionService.getSubmission(actor, institution, period);
   }
 
   @Get()
   async list(@Req() req: any, @Query("period") period?: string) {
-    const actor = this.extractActor(req);
+    const actor = await this.extractActor(req);
     return await this.submissionService.listSubmissions(actor, period);
   }
 }
 
 @Controller("api/v1/dashboards")
-class DashboardController {
+export class DashboardController {
   constructor(
     @Inject(CacheService) private readonly cache: CacheService,
   ) {}
 
   @Get("ugel")
-  async consolidated(@Query("date") date?: string): Promise<unknown> {
+  async consolidated(@Req() req: AccessRequest, @Query("date") date?: string): Promise<unknown> {
+    await enforce(req, "DASHBOARD_UGEL", null, { auditGranted: true });
     const cacheKey = `dash:ugel:${date ?? "all"}`;
     return this.cache.getOrFetch(cacheKey, async () => {
       const pool = getPool();
@@ -136,9 +135,11 @@ class DashboardController {
 
   @Get("ie/:ieId")
   async ieDashboard(
+    @Req() req: AccessRequest,
     @Param("ieId") ieId: string,
     @Query("date") date?: string,
   ): Promise<unknown> {
+    await enforce(req, "DASHBOARD_IE", ieId, { auditGranted: true });
     const targetDate = date ?? new Date().toISOString().slice(0, 10);
     const cacheKey = `dash:ie:${ieId}:${targetDate}`;
     return this.cache.getOrFetch(cacheKey, async () => {
@@ -187,15 +188,12 @@ type ReportRequest = IncomingMessage & {
 
 @Injectable()
 class ReportAccessGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
-    const request = http.getRequest<ReportRequest>();
+    const request = http.getRequest<ReportRequest & AccessRequest>();
     http.getResponse<ServerResponse>().setHeader("Cache-Control", "no-store");
-    const actor = readOperationalActor(request.headers.authorization);
-    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
-    if (actor.role === "DIRECTOR_IE" && request.params?.ieId !== actor.institution) {
-      throw new ForbiddenException("El reporte no está disponible para su institución.");
-    }
+    // Routes without :ieId (checksum lookup, batch generation) carry no IE, so only UGEL-wide roles pass.
+    const actor = await enforce(request, "REPORTES", request.params?.ieId, { auditGranted: true });
     request.reportActorId = actor.id;
     return true;
   }
@@ -346,24 +344,54 @@ export class ReportController {
 }
 
 @Controller("api/v1/cache")
-class CacheController {
+export class CacheController {
   constructor(
     @Inject(CacheService) private readonly cache: CacheService,
   ) {}
 
   @Get("stats")
-  stats() {
+  async stats(@Req() req: AccessRequest) {
+    await enforce(req, "OPERACION", null);
     return this.cache.getStats();
   }
 
   @Post("invalidate")
-  invalidate(@Body() body: { ieId: string; date: string }) {
+  async invalidate(@Req() req: AccessRequest, @Body() body: { ieId: string; date: string }) {
+    await enforce(req, "OPERACION", null);
     if (!body?.ieId || !body?.date) {
       return { ok: false, error: "ieId and date are required" };
     }
     const result = this.cache.invalidateGranular(body.ieId, body.date);
     return { ok: true, ...result };
   }
+}
+
+/**
+ * Live attendance socket (ADR-012). The token travels in the Authorization header or the `token`
+ * query parameter; the upgrade is rejected with 401/403 otherwise, and the client only receives
+ * events of its scope (UGEL roles: every IE; IE-scoped roles: their IE).
+ */
+export async function handleUpgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+  const url = new URL(req.url ?? "", "http://localhost");
+  if (url.pathname !== "/ws/attendance") {
+    socket.destroy();
+    return;
+  }
+  const queryToken = url.searchParams.get("token");
+  const authorization = req.headers.authorization ?? (queryToken ? `Bearer ${queryToken}` : undefined);
+  const institution = readActor(authorization)?.institution;
+  const audited = { method: req.method ?? "GET", url: url.pathname };
+  const result = authorize(authorization, "DASHBOARD_IE", institution);
+  await recordAccessAudit(getPool, buildAccessAudit(result, audited, "DASHBOARD_IE", institution));
+  if (result.status !== 200) {
+    const line = result.status === 401 ? "401 Unauthorized" : "403 Forbidden";
+    socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (client) => {
+    ProjectionService.setClientScope(client, result.actor.institution);
+    wss.emit("connection", client, req);
+  });
 }
 
 @Controller()
@@ -403,17 +431,9 @@ async function bootstrap() {
   // WebSocket en vivo (ADR-012): /ws/attendance
   const wss = new WebSocketServer({ noServer: true });
   ProjectionService.attachWss(wss);
-  app.getHttpServer().on(
-    "upgrade",
-    (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-      const url = req.url ?? "";
-      if (url.startsWith("/ws/attendance")) {
-        wss.handleUpgrade(req, socket, head, (client) => wss.emit("connection", client, req));
-      } else {
-        socket.destroy();
-      }
-    },
-  );
+  app.getHttpServer().on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    void handleUpgrade(wss, req, socket, head);
+  });
 }
 if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
   bootstrap();

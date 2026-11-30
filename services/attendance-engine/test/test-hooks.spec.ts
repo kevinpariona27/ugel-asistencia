@@ -26,7 +26,7 @@ it("hides POST /replica/force-stale unless ENABLE_TEST_HOOKS=true", async () => 
   })
   class TestModule {}
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub: 3, rol: "ESPECIALISTA_UGEL", ieScope: null, exp: Math.floor(Date.now() / 1000) + 60 })}`;
+  const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub: 3, rol: "ADMINISTRADOR", ieScope: null, exp: Math.floor(Date.now() / 1000) + 60 })}`;
   const staff = `Bearer ${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
   const app = await NestFactory.create(TestModule, { logger: false, abortOnError: false });
   try {

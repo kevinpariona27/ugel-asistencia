@@ -11,6 +11,8 @@ import { ReplicaService } from "../src/replica.service";
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("../src/db", () => ({ getPool: () => ({ query }) }));
 afterEach(() => vi.unstubAllEnvs());
+/** Data-path queries only: audit inserts into auditoria_accesos are checked in access-audit.spec.ts. */
+const dataCalls = () => query.mock.calls.filter(([sql]) => !/auditoria_accesos/.test(String(sql)));
 
 it("applies signed institution scope before reading or writing attendance", async () => {
   const secret = "synthetic-session-secret-for-http-tests";
@@ -43,6 +45,7 @@ it("applies signed institution scope before reading or writing attendance", asyn
     const own = bearer(1, "DIRECTOR_IE", "IE-001");
     const other = bearer(2, "DIRECTOR_IE", "IE-002");
     const staff = bearer(3, "ESPECIALISTA_UGEL", null);
+    const admin = bearer(4, "ADMINISTRADOR", null);
     const request = (path: string, token?: string, body?: object) => fetch(base + path, {
       method: body === undefined ? "GET" : "POST",
       headers: { ...(token ? { Authorization: token } : {}), ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -59,7 +62,8 @@ it("applies signed institution scope before reading or writing attendance", asyn
       expect((await request(path, other, body)).status).toBe(403);
     }
     expect((await request("/permissions", own, {})).status).toBe(400);
-    for (const operation of [query, discount, register, justify]) expect(operation).not.toHaveBeenCalled();
+    expect(dataCalls()).toHaveLength(0);
+    for (const operation of [discount, register, justify]) expect(operation).not.toHaveBeenCalled();
 
     for (const token of [own, staff]) {
       for (const [path, body] of routes) {
@@ -68,7 +72,7 @@ it("applies signed institution scope before reading or writing attendance", asyn
         expect(response.headers.get("cache-control")).toBe("no-store");
       }
     }
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(dataCalls()).toHaveLength(2);
     expect(discount).toHaveBeenCalledTimes(2);
     expect(register).toHaveBeenCalledTimes(2);
     expect(justify).toHaveBeenCalledTimes(2);
@@ -76,27 +80,33 @@ it("applies signed institution scope before reading or writing attendance", asyn
     const roster = "/replica/docentes/IE-001";
     expect((await request(roster)).status).toBe(401);
     expect((await request(roster, other)).status).toBe(403);
-    const response = await request(roster, own);
+    expect((await request(roster, own)).status).toBe(403);
+    expect((await request(roster, staff)).status).toBe(403);
+    const response = await request(roster, admin);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(query.mock.lastCall?.[0]).not.toMatch(/\bdni\b|\bconsentimiento\b/i);
+    expect(dataCalls().at(-1)?.[0]).not.toMatch(/\bdni\b|\bconsentimiento\b/i);
 
     expect((await request("/replica/status")).status).toBe(401);
     expect((await request("/replica/sync", own, {})).status).toBe(403);
     expect(sync).not.toHaveBeenCalled();
-    expect((await request("/replica/status", staff)).status).toBe(200);
-    expect((await request("/replica/sync", staff, {})).status).toBe(201);
+    expect((await request("/replica/status", staff)).status).toBe(403);
+    expect((await request("/replica/sync", staff, {})).status).toBe(403);
+    expect(sync).not.toHaveBeenCalled();
+    expect((await request("/replica/status", admin)).status).toBe(200);
+    expect((await request("/replica/sync", admin, {})).status).toBe(201);
     expect(sync).toHaveBeenCalledTimes(1);
 
     vi.stubEnv("ENABLE_TEST_HOOKS", undefined);
-    expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(404);
+    expect((await request("/replica/force-stale", admin, { hours: 25 })).status).toBe(404);
     vi.stubEnv("ENABLE_TEST_HOOKS", "true");
     vi.stubEnv("NODE_ENV", "production");
-    expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(404);
+    expect((await request("/replica/force-stale", admin, { hours: 25 })).status).toBe(404);
     vi.stubEnv("NODE_ENV", "test");
     expect((await request("/replica/force-stale", own, { hours: 25 })).status).toBe(403);
+    expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(403);
     expect(forceStale).not.toHaveBeenCalled();
-    expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(201);
+    expect((await request("/replica/force-stale", admin, { hours: 25 })).status).toBe(201);
     expect(forceStale).toHaveBeenCalledOnce();
     expect(forceStale).toHaveBeenCalledWith(25);
   } finally {

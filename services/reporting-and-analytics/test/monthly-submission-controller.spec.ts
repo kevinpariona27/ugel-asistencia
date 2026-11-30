@@ -1,3 +1,4 @@
+vi.mock("../src/db", () => ({ getPool: () => ({ query: vi.fn().mockResolvedValue({ rows: [] }) }) }));
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { MonthlySubmissionController } from "../src/app";

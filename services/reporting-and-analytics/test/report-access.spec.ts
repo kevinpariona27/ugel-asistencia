@@ -1,7 +1,9 @@
+import { vi } from "vitest";
+vi.mock("../src/db", () => ({ getPool: () => ({ query: vi.fn().mockResolvedValue({ rows: [] }) }) }));
 import { createHmac } from "node:crypto";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { ReportController } from "../src/app";
 import { CacheService } from "../src/cache.service";
 import { FormatsGenerator } from "../src/format-generator";

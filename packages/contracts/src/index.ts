@@ -113,3 +113,7 @@ export function readRequiredSecret(name: string, minLength = MIN_SECRET_LENGTH):
   }
   return value;
 }
+export {
+  ACCESS_AUDIT_INSERT, buildAccessAudit, recordAccessAudit,
+  type AccessAuditDb, type AccessAuditRequest, type AccessAuditRow,
+} from "./access-audit";

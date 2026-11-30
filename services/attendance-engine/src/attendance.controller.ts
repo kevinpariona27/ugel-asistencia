@@ -1,43 +1,47 @@
-import { Body, Controller, Get, Inject, Param, Post, Req, UnauthorizedException, ForbiddenException, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
-import { readOperationalActor } from "@ugel/contracts";
+import { Body, Controller, Get, Inject, Param, Post, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
+import { readActor, type Resource } from "@ugel/contracts";
+import { enforce, type AccessRequest } from "./access";
 import { PermissionsService, type PermisoSolicitud, type JustificacionOmisionSolicitud } from "./permissions.service";
 import { DiscountEngine } from "./discount-engine";
 import { ReplicaService } from "./replica.service";
 import { getPool } from "./db";
 
-@Injectable()
-class AttendanceInstitutionGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<{
-      headers: { authorization?: string };
-      method: string;
-      params?: { ieId?: unknown };
-      body?: { ieId?: unknown };
-    }>();
-    const actor = readOperationalActor(request.headers.authorization);
-    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
+type IeSource = "params" | "body";
 
-    const institution = request.method === "POST" ? request.body?.ieId : request.params?.ieId;
-    if (typeof institution !== "string" || !institution.trim()) {
-      throw new BadRequestException("Se requiere una institución válida.");
+/** Builds a guard that applies one RBAC matrix resource, taking the target IE from the route or the body. */
+function accessGuard(resource: Resource, source: IeSource, options: { auditGranted?: boolean } = {}) {
+  @Injectable()
+  class ResourceGuard implements CanActivate {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
+      const request = context.switchToHttp().getRequest<AccessRequest & {
+        params?: { ieId?: unknown };
+        body?: { ieId?: unknown };
+      }>();
+      await enforce(request, resource, request[source]?.ieId, { requireIe: true, ...options });
+      return true;
     }
-    if (actor.role === "DIRECTOR_IE" && actor.institution !== institution) {
-      throw new ForbiddenException("La operación no corresponde a su institución.");
-    }
-    return true;
   }
+  return ResourceGuard;
 }
 
-@Injectable()
-class AttendanceUgelGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<{ headers: { authorization?: string } }>();
-    const actor = readOperationalActor(request.headers.authorization);
-    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
-    if (actor.institution !== null) throw new ForbiddenException("Se requiere alcance UGEL");
-    return true;
+/** Operations without a target IE (replica, UGEL-wide decisions) apply the resource with no IE scope. */
+function unscopedGuard(resource: Resource) {
+  @Injectable()
+  class UnscopedGuard implements CanActivate {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
+      await enforce(context.switchToHttp().getRequest<AccessRequest>(), resource, null);
+      return true;
+    }
   }
+  return UnscopedGuard;
 }
+
+const PermissionCreateGuard = accessGuard("PERMISOS_CREAR", "body");
+// Justifications are filed by the same roles that file permissions (director of the IE, UGEL staff).
+const JustificationCreateGuard = accessGuard("PERMISOS_CREAR", "body");
+const PermissionResolveGuard = unscopedGuard("PERMISOS_APROBAR");
+const MarkingReadGuard = accessGuard("MARCACIONES", "params", { auditGranted: true });
+const OperationGuard = unscopedGuard("OPERACION");
 
 @Controller("api/v1")
 export class AttendanceController {
@@ -48,7 +52,7 @@ export class AttendanceController {
   ) {}
 
   @Post("permissions")
-  @UseGuards(AttendanceInstitutionGuard)
+  @UseGuards(PermissionCreateGuard)
   @Header("Cache-Control", "no-store")
   async registrarPermiso(@Body() body: PermisoSolicitud) {
     const id = await this.permissions.registrarPermiso(body);
@@ -56,28 +60,27 @@ export class AttendanceController {
   }
 
   @Post("justifications")
-  @UseGuards(AttendanceInstitutionGuard)
+  @UseGuards(JustificationCreateGuard)
   @Header("Cache-Control", "no-store")
   async justificarOmision(@Body() body: JustificacionOmisionSolicitud) {
     return await this.permissions.justificarOmision(body);
   }
 
   @Post("permissions/:id/resolve")
+  @UseGuards(PermissionResolveGuard)
   @Header("Cache-Control", "no-store")
   async resolver(
     @Param("id") id: string,
     @Body() body: { decision: "APROBADO" | "RECHAZADO"; motivo?: string },
     @Req() req: any,
   ) {
-    const actor = readOperationalActor(req.headers?.authorization);
-    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
-    if (actor.institution !== null) throw new ForbiddenException("Se requiere alcance UGEL");
+    const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
     await this.permissions.resolverSolicitudConRol(actor, Number(id), body.decision, actor.id, body.motivo);
     return { id: Number(id), estado: body.decision };
   }
 
   @Get("discounts/:ieId/:periodo/:docentePin")
-  @UseGuards(AttendanceInstitutionGuard)
+  @UseGuards(MarkingReadGuard)
   @Header("Cache-Control", "no-store")
   async liquidarDocente(
     @Param("ieId") ieId: string,
@@ -88,7 +91,7 @@ export class AttendanceController {
   }
 
   @Get("incidences/:ieId/:fecha")
-  @UseGuards(AttendanceInstitutionGuard)
+  @UseGuards(MarkingReadGuard)
   @Header("Cache-Control", "no-store")
   async listarIncidencias(
     @Param("ieId") ieId: string,
@@ -107,7 +110,7 @@ export class AttendanceController {
 
   /** Estado de salud y frescura de la réplica (I-4 / umbral 24 h) */
   @Get("replica/status")
-  @UseGuards(AttendanceUgelGuard)
+  @UseGuards(OperationGuard)
   @Header("Cache-Control", "no-store")
   async getReplicaStatus() {
     return await this.replica.checkStaleness();
@@ -115,7 +118,7 @@ export class AttendanceController {
 
   /** Forzar sincronización manual de la réplica */
   @Post("replica/sync")
-  @UseGuards(AttendanceUgelGuard)
+  @UseGuards(OperationGuard)
   @Header("Cache-Control", "no-store")
   async triggerReplicaSync() {
     await this.replica.syncFromDirectory();
@@ -124,7 +127,7 @@ export class AttendanceController {
 
   /** Forzar desfase de tiempo para validar alerta ReplicaStale (>24h) en tests */
   @Post("replica/force-stale")
-  @UseGuards(AttendanceUgelGuard)
+  @UseGuards(OperationGuard)
   @Header("Cache-Control", "no-store")
   async forceStale(@Body() body: { hours?: number }) {
     if (process.env.NODE_ENV === "production" ||
@@ -141,7 +144,7 @@ export class AttendanceController {
 
   /** Consulta de docentes en la réplica local de attendance-engine */
   @Get("replica/docentes/:ieId")
-  @UseGuards(AttendanceInstitutionGuard)
+  @UseGuards(OperationGuard)
   @Header("Cache-Control", "no-store")
   async getReplicaDocentes(@Param("ieId") ieId: string) {
     const pool = getPool();

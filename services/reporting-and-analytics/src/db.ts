@@ -102,5 +102,18 @@ export async function ensureSchema(): Promise<void> {
       actor_role text NOT NULL,
       recorded_at timestamptz NOT NULL DEFAULT now()
     );
+
+    CREATE TABLE IF NOT EXISTS auditoria_accesos (
+      id serial PRIMARY KEY,
+      user_id integer,
+      user_email text,
+      rol text,
+      action text NOT NULL,
+      resource text NOT NULL,
+      target_ie text,
+      granted boolean NOT NULL,
+      reason text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
 }
