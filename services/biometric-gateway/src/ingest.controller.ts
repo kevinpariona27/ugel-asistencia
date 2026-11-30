@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Headers, Inject, Post, UnauthorizedException } from "@nestjs/common";
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService } from "./idempotency.service";
 import { ConsentGateService } from "./consent-gate.service";
 import { quarantineRaw, getQuarantined } from "./db";
 import type { SimulateBatchDto, IngestSummary } from "./events";
-import type { AttendanceEventV1 } from "@ugel/contracts";
+import { authorize, type AttendanceEventV1 } from "@ugel/contracts";
 
 @Controller("api/v1/ingest")
 export class IngestController {
@@ -95,7 +95,25 @@ export class IngestController {
 
   /** Consulta los registros en cuarentena para inspección y auditoría (S3). */
   @Get("quarantine")
-  async listQuarantined() {
+  async listQuarantined(@Headers("authorization") authorization?: string) {
+    const decision = authorize(authorization, "OPERACION");
+    if (decision.status !== 200) {
+      // SR-9: local log only; the gateway audit table belongs to the device-registry task.
+      console.warn(JSON.stringify({
+        event: "access_denied",
+        service: "biometric-gateway",
+        action: "GET",
+        resource: "ingest/quarantine",
+        user_id: decision.status === 403 ? decision.actor.id : null,
+        rol: decision.status === 403 ? decision.actor.role : null,
+        target_ie: decision.status === 403 ? decision.actor.institution : null,
+        granted: false,
+        reason: decision.status === 401 ? "invalid_or_missing_token" : "role_or_ie_not_allowed",
+        created_at: new Date().toISOString(),
+      }));
+      if (decision.status === 401) throw new UnauthorizedException();
+      throw new ForbiddenException();
+    }
     return await getQuarantined();
   }
 
