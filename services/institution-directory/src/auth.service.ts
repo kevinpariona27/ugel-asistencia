@@ -18,6 +18,10 @@ export const TOKEN_TTL_SECONDS = 8 * 3600;
 
 const INVALID_CREDENTIALS = "Credenciales no válidas";
 
+/** Failed attempts allowed inside the window before the account is locked (the 6th attempt is refused). */
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_WINDOW_MINUTES = 15;
+
 /** Returns the signing secret; throws when JWT_SECRET is missing or shorter than 32 characters. */
 export function requireSigningSecret(): string {
   return readRequiredSecret("JWT_SECRET");
@@ -95,6 +99,23 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
+    const attemptKey = email.trim().toLowerCase();
+    const recent = await getPool().query(
+      `SELECT count(*)::int AS n FROM login_intentos
+       WHERE email = $1 AND intento_at > now() - make_interval(mins => $2)`,
+      [attemptKey, LOCKOUT_WINDOW_MINUTES],
+    );
+    if (Number(recent.rows[0]?.n ?? 0) >= MAX_FAILED_ATTEMPTS) {
+      await this.recordAudit({
+        userEmail: email,
+        action: "POST",
+        resource: "/api/v1/auth/login",
+        granted: false,
+        reason: "account_locked",
+      });
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
     const res = await getPool().query(
       `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE email = $1`,
       [email],
@@ -102,6 +123,7 @@ export class AuthService {
     const row = res.rows[0];
 
     if (!row || !verifyPassword(password, String(row.password_hash ?? ""))) {
+      await getPool().query(`INSERT INTO login_intentos (email, intento_at) VALUES ($1, now())`, [attemptKey]);
       await this.recordAudit({
         userEmail: email,
         action: "POST",

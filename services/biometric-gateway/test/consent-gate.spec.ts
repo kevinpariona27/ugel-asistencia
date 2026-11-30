@@ -71,3 +71,49 @@ describe("consent gate service-to-service auth", () => {
     expect(result.reason).toBe("consent_service_unauthorized");
   });
 });
+
+describe("consent gate fails closed on network problems (SR-4)", () => {
+  const unavailable = { granted: false, reason: "consent_unavailable" };
+
+  it("returns consent_unavailable when fetch rejects", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    expect(await new ConsentGateService().checkConsent("IE-001", "D-001")).toEqual(unavailable);
+  });
+
+  it("returns consent_unavailable on an AbortError timeout", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("timed out", "TimeoutError")));
+    expect(await new ConsentGateService().checkConsent("IE-001", "D-001")).toEqual(unavailable);
+  });
+
+  it("returns consent_unavailable on HTTP 500", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("boom", { status: 500 })));
+    expect(await new ConsentGateService().checkConsent("IE-001", "D-001")).toEqual(unavailable);
+  });
+
+  it("returns consent_unavailable on a malformed JSON body", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("not json{", { status: 200 })));
+    expect(await new ConsentGateService().checkConsent("IE-001", "D-001")).toEqual(unavailable);
+  });
+
+  it("returns consent_unavailable when otorgado is not a boolean", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ otorgado: "true" })));
+    expect(await new ConsentGateService().checkConsent("IE-001", "D-001")).toEqual(unavailable);
+  });
+
+  it("does not cache an unavailable result", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", TOKEN);
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Response.json({ otorgado: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const gate = new ConsentGateService();
+    expect(await gate.checkConsent("IE-001", "D-001")).toEqual(unavailable);
+    expect(await gate.checkConsent("IE-001", "D-001")).toEqual({ granted: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
