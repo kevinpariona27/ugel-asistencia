@@ -166,6 +166,13 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     );
   `);
   await p.query(`CREATE INDEX IF NOT EXISTS idx_login_intentos_email_at ON login_intentos (email, intento_at);`);
+  // Fixed-duration lock set when the 5th failure lands inside the window (SR-2)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS login_bloqueos (
+      email text PRIMARY KEY,
+      bloqueado_hasta timestamptz NOT NULL
+    );
+  `);
 
   // 3. Consentimientos (Ley 29733 / RF-17)
   await p.query(`

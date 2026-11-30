@@ -33,7 +33,7 @@ vi.mock("../src/db", async (importOriginal) => {
     }
     return { rows: [] };
   };
-  return { ...original, getPool: () => ({ query }), ensureSchema: async () => {} };
+  return { ...original, getPool: () => ({ query, connect: async () => ({ query, release() {} }) }), ensureSchema: async () => {} };
 });
 
 vi.mock("../src/publisher.service", () => ({

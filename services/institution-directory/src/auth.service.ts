@@ -20,7 +20,8 @@ const INVALID_CREDENTIALS = "Credenciales no válidas";
 
 /** Failed attempts allowed inside the window before the account is locked (the 6th attempt is refused). */
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_WINDOW_MINUTES = 15;
+/** Window counting failures, and fixed duration of the lock once it trips. */
+const LOCKOUT_MINUTES = 15;
 
 /** Returns the signing secret; throws when JWT_SECRET is missing or shorter than 32 characters. */
 export function requireSigningSecret(): string {
@@ -99,40 +100,20 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
+    // One normalized key for the lookup, the counters and the lock (SR-2).
     const attemptKey = email.trim().toLowerCase();
-    const recent = await getPool().query(
-      `SELECT count(*)::int AS n FROM login_intentos
-       WHERE email = $1 AND intento_at > now() - make_interval(mins => $2)`,
-      [attemptKey, LOCKOUT_WINDOW_MINUTES],
-    );
-    if (Number(recent.rows[0]?.n ?? 0) >= MAX_FAILED_ATTEMPTS) {
+    const outcome = await this.authenticateSerialized(attemptKey, password);
+    if (outcome.kind !== "ok") {
       await this.recordAudit({
         userEmail: email,
         action: "POST",
         resource: "/api/v1/auth/login",
         granted: false,
-        reason: "account_locked",
+        reason: outcome.kind === "locked" ? "account_locked" : "invalid_credentials",
       });
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
-
-    const res = await getPool().query(
-      `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE email = $1`,
-      [email],
-    );
-    const row = res.rows[0];
-
-    if (!row || !verifyPassword(password, String(row.password_hash ?? ""))) {
-      await getPool().query(`INSERT INTO login_intentos (email, intento_at) VALUES ($1, now())`, [attemptKey]);
-      await this.recordAudit({
-        userEmail: email,
-        action: "POST",
-        resource: "/api/v1/auth/login",
-        granted: false,
-        reason: "invalid_credentials",
-      });
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
-    }
+    const row = outcome.row;
 
     const user: Usuario = {
       id: row.id,
@@ -143,6 +124,68 @@ export class AuthService {
     };
 
     return { token: this.createToken(user), user };
+  }
+
+  /**
+   * Check lock, verify password and record the failure inside one transaction serialized per email
+   * (pg_advisory_xact_lock), so parallel requests cannot exceed MAX_FAILED_ATTEMPTS verifications.
+   * The 5th failure inside the window sets a fixed LOCKOUT_MINUTES lock from that moment.
+   */
+  private async authenticateSerialized(
+    attemptKey: string,
+    password: string,
+  ): Promise<{ kind: "ok"; row: Record<string, any> } | { kind: "locked" | "invalid" }> {
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [attemptKey]);
+
+      const lock = await client.query(
+        `SELECT 1 FROM login_bloqueos WHERE email = $1 AND bloqueado_hasta > now()`,
+        [attemptKey],
+      );
+      if (lock.rows.length > 0) {
+        await client.query("COMMIT");
+        return { kind: "locked" };
+      }
+
+      const res = await client.query(
+        `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE lower(email) = $1`,
+        [attemptKey],
+      );
+      const row = res.rows[0];
+      if (row && verifyPassword(password, String(row.password_hash ?? ""))) {
+        await client.query(`DELETE FROM login_intentos WHERE email = $1`, [attemptKey]);
+        await client.query("COMMIT");
+        return { kind: "ok", row };
+      }
+
+      await client.query(`INSERT INTO login_intentos (email, intento_at) VALUES ($1, now())`, [attemptKey]);
+      const recent = await client.query(
+        `SELECT count(*)::int AS n FROM login_intentos
+         WHERE email = $1 AND intento_at > now() - make_interval(mins => $2)`,
+        [attemptKey, LOCKOUT_MINUTES],
+      );
+      if (Number(recent.rows[0]?.n ?? 0) >= MAX_FAILED_ATTEMPTS) {
+        await client.query(
+          `INSERT INTO login_bloqueos (email, bloqueado_hasta)
+           VALUES ($1, now() + make_interval(mins => $2))
+           ON CONFLICT (email) DO UPDATE SET bloqueado_hasta = EXCLUDED.bloqueado_hasta`,
+          [attemptKey, LOCKOUT_MINUTES],
+        );
+        await client.query(`DELETE FROM login_intentos WHERE email = $1`, [attemptKey]);
+      }
+      // Opportunistic purge so unknown emails do not accumulate forever.
+      await client.query(`DELETE FROM login_intentos WHERE intento_at < now() - interval '1 day'`);
+      await client.query(`DELETE FROM login_bloqueos WHERE bloqueado_hasta < now() - interval '1 day'`);
+      await client.query("COMMIT");
+      return { kind: "invalid" };
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /**

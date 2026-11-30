@@ -3,7 +3,7 @@ import { PublisherService } from "./publisher.service";
 import { IdempotencyService } from "./idempotency.service";
 import { ConsentGateService } from "./consent-gate.service";
 import { DeviceRegistryService } from "./device-registry.service";
-import { quarantineRaw, getQuarantined } from "./db";
+import { quarantineRaw, getQuarantined, recordAccessAudit } from "./db";
 import type { SimulateBatchDto, IngestSummary } from "./events";
 import { authorize, type AttendanceEventV1 } from "@ugel/contracts";
 
@@ -65,7 +65,11 @@ export class IngestController {
     let quarantined = 0;
 
     for (const mark of batch.marks) {
-      if (!mark.userPin || !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())) {
+      if (
+        typeof mark !== "object" || mark === null || Array.isArray(mark) ||
+        !mark.userPin ||
+        !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())
+      ) {
         await quarantineRaw(
           JSON.stringify({ batchSerial: batch.deviceSerial, ieId, mark }),
           "invalid_mark_schema",
@@ -85,6 +89,7 @@ export class IngestController {
         deviceTimestamp: mark.deviceTimestamp,
         rawPayload: mark,
         consentGranted: consent.granted,
+        consentReason: consent.reason,
       });
 
       if (res.action === "ACCEPT" && res.event) {
@@ -122,7 +127,8 @@ export class IngestController {
   async listQuarantined(@Headers("authorization") authorization?: string) {
     const decision = authorize(authorization, "OPERACION");
     if (decision.status !== 200) {
-      // SR-9: local log only; the gateway audit table belongs to the device-registry task.
+      const reason = decision.status === 401 ? "invalid_or_missing_token" : "role_or_ie_not_allowed";
+      // SR-9: the decision is also persisted in auditoria_accesos (best effort, never changes the response).
       console.warn(JSON.stringify({
         event: "access_denied",
         service: "biometric-gateway",
@@ -132,12 +138,30 @@ export class IngestController {
         rol: decision.status === 403 ? decision.actor.role : null,
         target_ie: decision.status === 403 ? decision.actor.institution : null,
         granted: false,
-        reason: decision.status === 401 ? "invalid_or_missing_token" : "role_or_ie_not_allowed",
+        reason,
         created_at: new Date().toISOString(),
       }));
+      await recordAccessAudit({
+        userId: decision.status === 403 ? decision.actor.id : null,
+        rol: decision.status === 403 ? decision.actor.role : null,
+        action: "GET",
+        resource: "ingest/quarantine",
+        targetIe: decision.status === 403 ? decision.actor.institution : null,
+        granted: false,
+        reason,
+      });
       if (decision.status === 401) throw new UnauthorizedException();
       throw new ForbiddenException();
     }
+    await recordAccessAudit({
+      userId: decision.actor.id,
+      rol: decision.actor.role,
+      action: "GET",
+      resource: "ingest/quarantine",
+      targetIe: decision.actor.institution,
+      granted: true,
+      reason: null,
+    });
     return await getQuarantined();
   }
 

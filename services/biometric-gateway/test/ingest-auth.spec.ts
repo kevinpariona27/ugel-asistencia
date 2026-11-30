@@ -6,7 +6,10 @@ import type { INestApplication } from "@nestjs/common";
 const JWT_SECRET = "test-jwt-secret-0123456789abcdef0123456789";
 process.env.JWT_SECRET = JWT_SECRET;
 
+const audits = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+
 vi.mock("../src/db", () => ({
+  recordAccessAudit: async (e: Record<string, unknown>) => { audits.push(e); },
   quarantineRaw: async () => 1,
   getQuarantined: async () => [{ id: 1, reason: "malformed_batch_payload" }],
 }));
@@ -83,6 +86,18 @@ describe("gateway quarantine authentication (SR-1, SR-9)", () => {
     await get("/api/v1/ingest/quarantine", token("DIRECTOR_IE", "IE-001"));
     expect(warn.mock.calls.some((c) => String(c[0]).includes("access_denied"))).toBe(true);
     warn.mockRestore();
+  });
+
+  it("persists denied and granted quarantine reads in the audit table", async () => {
+    audits.length = 0;
+    await get("/api/v1/ingest/quarantine", token("DIRECTOR_IE", "IE-001"));
+    await get("/api/v1/ingest/quarantine");
+    await get("/api/v1/ingest/quarantine", token("ADMINISTRADOR", null));
+    expect(audits.map((a) => [a.granted, a.reason])).toEqual([
+      [false, "role_or_ie_not_allowed"],
+      [false, "invalid_or_missing_token"],
+      [true, null],
+    ]);
   });
 
   it("keeps /health public", async () => {

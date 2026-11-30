@@ -98,7 +98,7 @@ describe("IdempotencyService (I-2)", () => {
       })).toMatchObject({ accepted: 0, forReview: 1, total: 1 });
       expect(lookup).toHaveBeenCalledTimes(1);
       expect(await store.find("SIM-0001", "D-001", timestamp)).toMatchObject({
-        status: "FOR_REVIEW", reviewReason: "consent_required_or_revoked",
+        status: "FOR_REVIEW", reviewReason: "consent_unavailable",
       });
       expect(publish).toHaveBeenCalledExactlyOnceWith([
         expect.objectContaining({ status: "FOR_REVIEW", ieId: "IE-001", userPin: "D-001" }),
