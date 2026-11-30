@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -112,7 +114,7 @@ echo ""
 
 # Paso 8: Generación Masiva de Formatos 01/02
 echo "--- Paso 8: Esc-05 — Generación masiva de Formatos 01/02 para 93 II.EE. en < 1 min [REAL] ---"
-batch_resp="$(curl --fail --silent "$REPORTING_URL/api/v1/reports/batch-generate/2026-11")"
+batch_resp="$(report_curl "$REPORTING_URL/api/v1/reports/batch-generate/2026-11")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])

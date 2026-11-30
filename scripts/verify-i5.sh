@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 REPORTING_URL="${REPORTING_URL:-http://localhost:${PORT_REPORTING:-3004}}"
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
@@ -59,7 +61,7 @@ print("OK: Dashboard consolidado UGEL operativo")
 # 2. Generación de Formato 01 (Anexo 03, R.S.G. N° 326-2017-MINEDU)
 # -----------------------------------------------------------------------------
 echo "--- 2. Formato 01 (Anexo 03) con Leyenda Normativa y Huelga Diferenciada ---"
-f01_resp="$(curl -s "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01")"
+f01_resp="$(report_curl "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -80,7 +82,7 @@ print("OK: Formato 01 (Anexo 03) emitido con leyenda normativa obligatoria y hue
 # 3. Generación de Formato 02 (Anexo 04, Descuentos de Planilla)
 # -----------------------------------------------------------------------------
 echo "--- 3. Formato 02 (Anexo 04) de Descuentos con Plazo de 3 Días Hábiles ---"
-f02_resp="$(curl -s "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format02")"
+f02_resp="$(report_curl "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format02")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -104,7 +106,7 @@ echo "--- 4. Exportación CSV con Checksum SHA-256 inmutable ---"
 tmp_csv="/tmp/test_report_f01.csv"
 headers_tmp="/tmp/test_headers.txt"
 
-curl -s -D "$headers_tmp" "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01/export" -o "$tmp_csv"
+report_curl -D "$headers_tmp" "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01/export" -o "$tmp_csv"
 
 header_checksum="$(grep -i "X-Checksum-SHA256:" "$headers_tmp" | tr -d '\r\n' | awk '{print $2}')"
 [ -n "$header_checksum" ] || { echo "ERROR: Encabezado X-Checksum-SHA256 no encontrado en respuesta CSV"; exit 1; }
@@ -123,7 +125,7 @@ print(f"OK: CSV verificado con SHA-256 exacto ({actual_checksum}) y UTF-8 BOM")
 ' "$tmp_csv" "$header_checksum"
 
 # Consulta de reporte inmutable por checksum en la base de datos
-report_by_hash="$(curl -s "$REPORTING_URL/api/v1/reports/checksum/$header_checksum")"
+report_by_hash="$(report_curl "$REPORTING_URL/api/v1/reports/checksum/$header_checksum")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])

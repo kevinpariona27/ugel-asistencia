@@ -249,16 +249,22 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     `, [demoHash]);
   }
 
-  // 9. Seed de Consentimientos (Ley 29733)
-  // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.
-  await p.query(
-    `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
-     SELECT codigo, $1,
-            CASE WHEN codigo LIKE '%20' THEN NULL ELSE now() END,
-            CASE WHEN codigo LIKE '%20' THEN now() ELSE NULL END,
-            CASE WHEN codigo LIKE '%20' THEN 'REVOCADO' ELSE 'OTORGADO' END
-     FROM docentes
-     ON CONFLICT (docente_codigo) DO NOTHING`,
-    [LEGAL_CONSENT_TEXT_LEY_29733],
-  );
+  if (process.env.NODE_ENV !== "production" && process.env.ENABLE_SYNTHETIC_CONSENT_SEED === "true" && demoHash) {
+    // 9. Seed de Consentimientos (Ley 29733)
+    // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.
+    await p.query(
+      `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
+       SELECT codigo, $1,
+              CASE WHEN codigo = 'D-020' THEN NULL ELSE now() END,
+              CASE WHEN codigo = 'D-020' THEN now() ELSE NULL END,
+              CASE WHEN codigo = 'D-020' THEN 'REVOCADO' ELSE 'OTORGADO' END
+       FROM docentes
+       WHERE codigo ~ '^D-(00[1-9]|01[0-9]|020)$'
+         AND dni = '40000' || right(codigo, 3)
+         AND nombre = CASE WHEN codigo = 'D-020' THEN 'Docente 20 (Sin Consentimiento)'
+                           ELSE 'Docente ' || right(codigo, 2) END
+       ON CONFLICT (docente_codigo) DO NOTHING`,
+      [LEGAL_CONSENT_TEXT_LEY_29733],
+    );
+  }
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ensureSchema, type Queryable } from "./db.js";
 
@@ -33,5 +33,29 @@ describe("institution directory database bootstrap", () => {
     expect(sql.match(/ON CONFLICT \(codigo\) DO NOTHING/g)).toHaveLength(2);
     expect(new Set(sql.match(/'IE-\d{3}'/g))).toHaveLength(5);
     expect(sql.match(/'D-\d{3}'/g)).toHaveLength(20);
+  });
+
+  it.each([
+    { environment: "development", seed: undefined, demo: true, expected: false },
+    { environment: "development", seed: "true", demo: false, expected: false },
+    { environment: "production", seed: "true", demo: true, expected: false },
+    { environment: "development", seed: "true", demo: true, expected: true },
+  ])("requires explicit synthetic configuration for consent fixtures: $environment/$seed/$demo", async ({ environment, seed, demo, expected }) => {
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("ENABLE_SYNTHETIC_CONSENT_SEED", seed);
+    vi.stubEnv("DEMO_ACCOUNT_SCRYPT_HASH", demo ? `scrypt:${"0".repeat(32)}:${"0".repeat(128)}` : undefined);
+    const query = vi.fn<Queryable["query"]>().mockResolvedValue(undefined);
+    try {
+      await ensureSchema({ query });
+      const statements = query.mock.calls.map(([statement]) => statement);
+      const consentSeed = statements.find((statement) => statement.includes("INSERT INTO consentimientos"));
+      expect(Boolean(consentSeed)).toBe(expected);
+      if (expected) {
+        expect(consentSeed).toContain("dni = '40000' || right(codigo, 3)");
+        expect(consentSeed).toContain("ON CONFLICT (docente_codigo) DO NOTHING");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

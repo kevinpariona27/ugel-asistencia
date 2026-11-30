@@ -62,69 +62,64 @@ export class MonthlySubmissionService {
     try {
       await client.query("BEGIN");
 
-      const existingRes = await client.query(
-        `SELECT id, institution, period, version, submitted_by, submitted_at, receipt
-         FROM remisiones_mensuales
-         WHERE institution = $1 AND period = $2
-         FOR UPDATE`,
-        [draft.institution, draft.period],
-      );
-
-      if (existingRes.rows.length > 0) {
-        const existing: MonthlySubmissionRecord = existingRes.rows[0];
-        if (existing.version !== draft.version) {
-          await client.query("ROLLBACK");
-          throw new ConflictException(
-            "Conflicto de versión: el cierre mensual ya fue remitido con otra versión y no puede reemplazarse (S2, S11)",
-          );
-        }
-
-        // Replay: idempotencia observada con registro en historial
-        await client.query(
-          `INSERT INTO remisiones_historial (submission_id, action, actor_id, actor_role)
-           VALUES ($1, 'REPLAYED', $2, $3)`,
-          [existing.id, actor.id, actor.role],
+      const findExisting = async () => {
+        const { rows } = await client.query<MonthlySubmissionRecord>(
+          `SELECT id, institution, period, version, submitted_by, submitted_at, receipt
+           FROM remisiones_mensuales WHERE institution = $1 AND period = $2 FOR UPDATE`,
+          [draft.institution, draft.period],
         );
+        return rows[0];
+      };
 
+      const replay = async (record: MonthlySubmissionRecord): Promise<SubmissionResponse> => {
+        if (record.version !== draft.version) {
+          throw new ConflictException("El cierre mensual ya fue remitido con otra versión.");
+        }
+        await client.query(
+          `INSERT INTO remisiones_historial (submission_id, action, actor_id, actor_role, recorded_at)
+           VALUES ($1, 'REPLAYED', $2, $3, clock_timestamp())`,
+          [record.id, actor.id, actor.role],
+        );
         await client.query("COMMIT");
-        return {
-          status: "replayed",
-          receipt: existing.receipt,
-          submission: existing,
-        };
+        return { status: "replayed", receipt: record.receipt, submission: record };
+      };
+
+      const existing = await findExisting();
+      if (existing) return await replay(existing);
+
+      const version = await client.query(
+        `SELECT id FROM reportes_generados
+         WHERE ie_id = $1 AND periodo = $2 AND checksum_sha256 = $3 AND tipo = 'FORMATO_01' AND formato = 'CSV' AND contenido IS NOT NULL
+         ORDER BY id DESC LIMIT 1 FOR SHARE`,
+        [draft.institution, draft.period, draft.version],
+      );
+      if (!version.rows.length) {
+        throw new ConflictException("No existe un reporte verificable para esta institución y periodo.");
       }
 
       const submittedAt = new Date();
       const hash = createHash("sha256")
         .update(`${draft.institution}:${draft.period}:${draft.version}:${submittedAt.toISOString()}`)
-        .digest("hex")
-        .slice(0, 12)
-        .toUpperCase();
+        .digest("hex").slice(0, 12).toUpperCase();
       const receipt = `REC-${draft.institution}-${draft.period}-${hash}`;
 
-      let insertRes;
-      try {
-        insertRes = await client.query(
-          `INSERT INTO remisiones_mensuales (institution, period, version, submitted_by, submitted_at, receipt)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           RETURNING id, institution, period, version, submitted_by, submitted_at, receipt`,
-          [draft.institution, draft.period, draft.version, actor.id, submittedAt, receipt],
-        );
-      } catch (insertErr: any) {
-        if (insertErr?.code === "23505") {
-          // Colisión concurrente resuelta limpiamente: reintentar lectura del registro ya confirmado
-          await client.query("ROLLBACK");
-          client.release();
-          return this.submitMonthlyClose(actor, draft);
-        }
-        throw insertErr;
+      const inserted = await client.query<MonthlySubmissionRecord>(
+        `INSERT INTO remisiones_mensuales (institution, period, version, submitted_by, submitted_at, receipt)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (institution, period) DO NOTHING
+         RETURNING id, institution, period, version, submitted_by, submitted_at, receipt`,
+        [draft.institution, draft.period, draft.version, actor.id, submittedAt, receipt],
+      );
+      const created = inserted.rows[0];
+      if (!created) {
+        const winner = await findExisting();
+        if (!winner) throw new ConflictException("No se pudo recuperar la remisión concurrente.");
+        return await replay(winner);
       }
 
-      const created: MonthlySubmissionRecord = insertRes.rows[0];
-
       await client.query(
-        `INSERT INTO remisiones_historial (submission_id, action, actor_id, actor_role)
-         VALUES ($1, 'SUBMITTED', $2, $3)`,
+        `INSERT INTO remisiones_historial (submission_id, action, actor_id, actor_role, recorded_at)
+         VALUES ($1, 'SUBMITTED', $2, $3, clock_timestamp())`,
         [created.id, actor.id, actor.role],
       );
 
@@ -144,6 +139,34 @@ export class MonthlySubmissionService {
     } finally {
       client.release();
     }
+  }
+
+  async getAvailableVersion(actor: ActorContext, institution: string, period: string) {
+    if (actor.role !== "DIRECTOR_IE" || actor.institution !== institution) {
+      throw new ForbiddenException("La versión solo se muestra al director de la institución.");
+    }
+    const { rows } = await this.pool.query<{ version: string; generatedAt: Date }>(
+      `SELECT checksum_sha256 AS version, generado_at AS "generatedAt"
+       FROM reportes_generados WHERE ie_id = $1 AND periodo = $2 AND tipo = 'FORMATO_01' AND formato = 'CSV' AND contenido IS NOT NULL
+       ORDER BY generado_at DESC, id DESC LIMIT 1`,
+      [institution, period],
+    );
+    return rows[0] ?? null;
+  }
+
+  async getVersionPreview(actor: ActorContext, institution: string, period: string, version: string) {
+    if (actor.role !== "DIRECTOR_IE" || actor.institution !== institution) {
+      throw new ForbiddenException("La vista previa solo está disponible para el director de la institución.");
+    }
+    const { rows } = await this.pool.query<{ version: string; content: string }>(
+      `SELECT checksum_sha256 AS version, contenido AS content
+       FROM reportes_generados WHERE ie_id = $1 AND periodo = $2 AND checksum_sha256 = $3
+         AND tipo = 'FORMATO_01' AND formato = 'CSV' AND contenido IS NOT NULL
+       ORDER BY id DESC LIMIT 1`,
+      [institution, period, version],
+    );
+    if (!rows[0]) throw new NotFoundException("No se encontró el contenido de esta versión.");
+    return rows[0];
   }
 
   async getSubmission(
@@ -172,11 +195,13 @@ export class MonthlySubmissionService {
 
     const submission: MonthlySubmissionRecord = rows[0];
 
+    // Writes for the same receipt are serialized. Their IDs retain the event
+    // order even when database wall-clock timestamps tie or move backward.
     const historyRes = await this.pool.query(
       `SELECT id, submission_id, action, actor_id, actor_role, recorded_at
        FROM remisiones_historial
        WHERE submission_id = $1
-       ORDER BY recorded_at ASC`,
+       ORDER BY id ASC`,
       [submission.id],
     );
 

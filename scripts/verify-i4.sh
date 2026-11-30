@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+: "${SYNTHETIC_DEMO_PASSWORD:?Configure the synthetic test account password before running I-4.}"
+if [[ "${ENABLE_REPLICA_TEST_HOOK:-}" != true ]]; then
+  echo "ERROR: I-4 requires ENABLE_REPLICA_TEST_HOOK=true in an isolated synthetic environment." >&2
+  exit 1
+fi
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
@@ -8,7 +14,8 @@ TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-30}"
 E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-5}"
 
 fetch_with_deadline() {
-  local url="$1" deadline="$2" remaining=$((deadline - SECONDS))
+  local url="$1" deadline="$2"
+  local remaining=$((deadline - SECONDS))
   (( remaining > 0 )) || return 28
   curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
 }
@@ -37,9 +44,16 @@ wait_for_http "$ENGINE_URL/health" "Attendance engine"
 # 1. Autenticación y Emisión de Tokens JWT RBAC
 # -----------------------------------------------------------------------------
 echo "--- 1. Autenticación JWT y Roles RBAC ---"
-token_dir_001="$(curl -s -H 'Content-Type: application/json' -d '{"email":"director.ie001@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-token_dir_002="$(curl -s -H 'Content-Type: application/json' -d '{"email":"director.ie002@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-token_especialista="$(curl -s -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+login_synthetic() {
+  SYNTHETIC_DEMO_PASSWORD="$SYNTHETIC_DEMO_PASSWORD" python3 -c '
+import json, os, sys
+print(json.dumps({"email": sys.argv[1], "password": os.environ["SYNTHETIC_DEMO_PASSWORD"]}))
+' "$1" | curl --fail --silent --show-error -H 'Content-Type: application/json' --data-binary @- "$DIRECTORY_URL/api/v1/auth/login" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'
+}
+token_dir_001="$(login_synthetic director.ie001@ugel.gob.pe)"
+token_dir_002="$(login_synthetic director.ie002@ugel.gob.pe)"
+token_especialista="$(login_synthetic especialista@ugel.gob.pe)"
 echo "OK: Tokens emitidos correctamente para Director IE-001, Director IE-002 y Especialista UGEL"
 
 # -----------------------------------------------------------------------------
@@ -83,18 +97,27 @@ echo "OK: Intento no autorizado registrado de forma inmutable en tabla de audito
 # -----------------------------------------------------------------------------
 echo "--- 3. Gate de Consentimiento Ley 29733 ---"
 # Asegurar estado base: D-001 otorgado, D-020 revocado
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-001/grant" >/dev/null
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
+REPORTING_TOKEN="$token_especialista" report_curl -X POST "$DIRECTORY_URL/api/v1/consent/D-001/grant" >/dev/null
+REPORTING_TOKEN="$token_especialista" report_curl -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
 sleep 1.2
 
 # D-001 tiene consentimiento otorgado
-consent_d1="$(curl -s "$DIRECTORY_URL/api/v1/consent/D-001")"
+consent_d1="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/D-001")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is True, f"D-001 fallo: {d}"' "$consent_d1"
 
 # D-020 tiene consentimiento revocado
-consent_d20="$(curl -s "$DIRECTORY_URL/api/v1/consent/D-020")"
+consent_d20="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/D-020")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is False, f"D-020 fallo: {d}"' "$consent_d20"
 echo "OK: Estado de consentimiento consultable: D-001 (OTORGADO), D-020 (REVOCADO)"
+
+# Autorizar a D-001 en IE-001 no permite aceptarlo como trabajador de IE-002.
+cross_serial="GATE-CROSS-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:10])')"
+cross_timestamp="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+cross_result="$(curl --fail --silent --show-error -H 'Content-Type: application/json' \
+  -d "{\"deviceSerial\":\"$cross_serial\",\"ieId\":\"IE-002\",\"marks\":[{\"userPin\":\"D-001\",\"type\":\"IN\",\"deviceTimestamp\":\"$cross_timestamp\"}]}" \
+  "$GATEWAY_URL/api/v1/ingest/simulate")"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accepted"] == 0 and d["forReview"] == 1, d' "$cross_result"
+echo "OK: Una autorización de otra IE no permite aceptar la marcación"
 
 # Ingesta de D-020 (sin consentimiento): debe ser enviada a FOR_REVIEW sin descarte
 serial_gate="GATE-CONSENT-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:6])')"
@@ -119,7 +142,7 @@ assert d.get("forReview") == 1, f"D-020 sin consentimiento debió pasar a FOR_RE
 echo "OK: Marcación de docente sin consentimiento clasificada a FOR_REVIEW (cero pérdida, Ley 29733)"
 
 # Otorgar consentimiento a D-020 y reenviar nueva marcación
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/grant" >/dev/null
+REPORTING_TOKEN="$token_especialista" report_curl -X POST "$DIRECTORY_URL/api/v1/consent/D-020/grant" >/dev/null
 sleep 1.2
 ts_now2="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 batch_with_consent="$(cat <<EOF
@@ -134,10 +157,10 @@ EOF
 )"
 resp_with_consent="$(curl -s -H 'Content-Type: application/json' -d "$batch_with_consent" "$GATEWAY_URL/api/v1/ingest/simulate")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("accepted") == 1, f"expected accepted=1, got {d}"' "$resp_with_consent"
-echo "OK: Marcación aceptada inmediatamente tras otorgamiento de consentimiento"
+echo "OK: Marcación aceptada tras actualizar el consentimiento"
 
 # Re-revocar consentimiento de D-020 para mantener invariante
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
+REPORTING_TOKEN="$token_especialista" report_curl -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
 sleep 1.2
 
 # -----------------------------------------------------------------------------
@@ -145,16 +168,18 @@ sleep 1.2
 # -----------------------------------------------------------------------------
 echo "--- 4. MasterDataChanged y Sincronización de Réplica (_replica_*) ---"
 # Director registra nuevo docente en IE-001
-new_docente_pin="D-$(python3 -c 'import random; print(str(random.randint(500, 999)))')"
-create_resp="$(curl -s -H "Authorization: Bearer $token_dir_001" -H 'Content-Type: application/json' \
+new_docente_pin="TEST-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:12])')"
+REPORTING_TOKEN="$token_dir_001" report_curl -H 'Content-Type: application/json' \
   -d "{\"codigo\":\"$new_docente_pin\",\"nombre\":\"Docente Repl Integracion\",\"dni\":\"77889900\",\"apellidos\":\"Perez Test\"}" \
-  "$DIRECTORY_URL/api/v1/ie/IE-001/docentes")"
-echo "Docente creado en Directory: $create_resp"
+  "$DIRECTORY_URL/api/v1/ie/IE-001/docentes" >/dev/null
+new_consent="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/$new_docente_pin")"
+python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["estado"] == "NO_REGISTRADO" and d["otorgado"] is False, d' "$new_consent"
+echo "OK: El alta de un docente no crea consentimiento automáticamente"
 
 # Esperar que attendance-engine replique el docente vía RabbitMQ MasterDataChanged
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS + 2))
 while :; do
-  replica_docentes="$(curl -s "$ENGINE_URL/api/v1/replica/docentes/IE-001" || true)"
+  replica_docentes="$(REPORTING_TOKEN="$token_dir_001" report_curl "$ENGINE_URL/api/v1/replica/docentes/IE-001" || true)"
   if TARGET="$new_docente_pin" python3 -c '
 import json, os, sys
 docentes = json.loads(sys.argv[1]) if sys.argv[1] else []
@@ -178,7 +203,7 @@ done
 # -----------------------------------------------------------------------------
 echo "--- 5. Umbral de 24 h y Alerta ReplicaStale ---"
 # Estado inicial: réplica fresca
-status_fresh="$(curl -s "$ENGINE_URL/api/v1/replica/status")"
+status_fresh="$(REPORTING_TOKEN="$token_especialista" report_curl "$ENGINE_URL/api/v1/replica/status")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -188,7 +213,7 @@ assert d["alert"] is None, f"No debería haber alerta activa: {d}"
 echo "OK: Réplica en estado fresco (isStale=false, alert=null)"
 
 # Simular desfase forzado de 25 horas
-status_stale="$(curl -s -H 'Content-Type: application/json' -d '{"hours":25}' "$ENGINE_URL/api/v1/replica/force-stale")"
+status_stale="$(REPORTING_TOKEN="$token_especialista" report_curl -H 'Content-Type: application/json' -d '{"hours":25}' "$ENGINE_URL/api/v1/replica/force-stale")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -198,8 +223,8 @@ assert d["alert"] == "ReplicaStale", f"Alerta ReplicaStale esperada: {d}"
 echo "OK: Alerta operativa ReplicaStale activada automáticamente al superar umbral de 24 h"
 
 # Recuperar réplica sincronizando desde directory
-recover_resp="$(curl -s -X POST "$ENGINE_URL/api/v1/replica/sync")"
-status_recovered="$(curl -s "$ENGINE_URL/api/v1/replica/status")"
+recover_resp="$(REPORTING_TOKEN="$token_especialista" report_curl -X POST "$ENGINE_URL/api/v1/replica/sync")"
+status_recovered="$(REPORTING_TOKEN="$token_especialista" report_curl "$ENGINE_URL/api/v1/replica/status")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])

@@ -100,3 +100,47 @@ make verify-i9  # I-9: Cierre, Formatos 93 II.EE. < 1 min, suite k6 y Guion de D
 # Ejecución del Guion de Demostración Completo (Plan B):
 bash scripts/run-demo.sh
 ```
+
+### Verificaciones de reportes autenticadas
+
+Para I-3, I-5, I-9 y el guion de demo, configure `REPORTING_TOKEN` con el token de una cuenta sintética de Personal UGEL del entorno aislado. No lo guarde en Git ni lo incluya en logs. Los reportes de una IE requieren su director o Personal UGEL; el acceso por checksum y la generación masiva requieren alcance UGEL. Las exportaciones registran el actor de la sesión: ya no utilizan el parámetro `generadoPor`.
+
+### Sincronización de réplica
+
+En Compose configure el mismo `REPLICA_SERVICE_TOKEN` en directorio y motor mediante un secreto aleatorio dedicado (32 bytes, base64url sin relleno). No use el secreto JWT ni guarde el valor en Git. Sin ese secreto no hay sincronización; una respuesta de redirección también se rechaza. Mantenga el tráfico de réplica en una red privada o protegida por TLS. Para I-4, solo en un entorno aislado con datos sintéticos, habilite `ENABLE_REPLICA_TEST_HOOK=true` en el motor y suministre esa bandera y `SYNTHETIC_DEMO_PASSWORD` al guion. Mantenga la simulación deshabilitada fuera de esa prueba.
+
+El receptor y el directorio requieren `CONSENT_SERVICE_TOKEN` para consultar el estado de procesamiento. Use un secreto aleatorio distinto (32 bytes, base64url sin relleno), solo en la red interna o protegida por TLS. El receptor preserva para revisión las marcas cuya autorización no logra verificar. El alta de personal no autoriza automáticamente el procesamiento. Solo en una base aislada de prueba se pueden inicializar los fixtures con `ENABLE_SYNTHETIC_CONSENT_SEED=true` y un hash de cuentas sintéticas configurado.
+
+### Aceptación B01: de la marca al Formato 01
+
+En un host Linux de desarrollo con **Docker local**, Compose compatible con `!override` y Node 22+, ejecute desde el repositorio. No use un proyecto Compose existente: el verificador registra dos marcas sintéticas y exige que el periodo comience sin datos. El overlay no publica PostgreSQL ni RabbitMQ y limita los cuatro servicios HTTP a `127.0.0.1`.
+
+```bash
+read -r SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN < <(
+  node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const secret=()=>randomBytes(32).toString("base64url"); const p=secret(),s=randomBytes(16); console.log([p,`scrypt:${s.toString("hex")}:${scryptSync(p,s,64).toString("hex")}`,secret(),secret(),secret()].join(" "))'
+)
+export SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN
+export B01_SYNTHETIC=true PORT_GATEWAY=13001 PORT_ENGINE=13002 PORT_DIRECTORY=13003 PORT_REPORTING=13004
+project="ugel-b01-$(node -p 'require("node:crypto").randomBytes(6).toString("hex")')"
+compose_b01() {
+  docker --host unix:///var/run/docker.sock compose -p "$project" -f docker-compose.yml -f docker-compose.b01.yml "$@"
+}
+compose_b01 up -d --wait --wait-timeout 300 biometric-gateway attendance-engine institution-directory reporting &&
+  node scripts/verify-b01.mjs
+```
+
+El resultado esperado es `B01: PASS`: tres inicios de sesión, alcance por IE, réplica operativa sin campos privados y una tardanza de 35 minutos que se refleja en el Formato 01. La misma marca presentada en la otra IE debe pasar a revisión y no contar como presencia. Si ayer es feriado en el calendario sintético, configure `B01_MARK_DATE=AAAA-MM-DD` con otro día de la ventana de ingesta de 72 horas. `compose_b01 down` detiene este proyecto sin eliminar sus volúmenes.
+
+Para probar **el verificador**, no la integración, ejecute `node --test scripts/verify-b01.test.mjs`. Esas pruebas usan respuestas HTTP de prueba, no PostgreSQL ni RabbitMQ.
+
+**Alternativa sin Docker:** use instancias desechables de PostgreSQL y RabbitMQ en loopback. Prepare las bases `gateway`, `engine`, `directory` y `reporting` en el clúster de prueba. Inicie cada paquete con `HTTP_BIND_HOST=127.0.0.1`, su `PORT`, su `DATABASE_URL` y la misma `RABBITMQ_URL` de prueba; gateway y motor deben apuntar al directorio mediante `DIRECTORY_URL`. Comparta JWT entre directorio, motor y reportes; use credenciales exclusivas de servicio para la réplica y el consentimiento. Inicialice las cuentas y consentimientos sintéticos solo en el directorio (`DEMO_ACCOUNT_SCRYPT_HASH` y `ENABLE_SYNTHETIC_CONSENT_SEED=true`, con `NODE_ENV=development`). Con los cuatro servicios listos, informe sus puertos mediante `PORT_GATEWAY`, `PORT_ENGINE`, `PORT_DIRECTORY` y `PORT_REPORTING`, y ejecute el mismo verificador.
+
+### Aceptación S11: remisiones simultáneas
+
+En un PostgreSQL local de prueba, cree una base vacía y desechable cuyo nombre empiece por `s11_acceptance_`. Configure `S11_PG_URL` con su URI `postgresql://` en `127.0.0.1` y un puerto explícito. No use una base existente de reportes. No se requiere RabbitMQ ni iniciar los demás servicios.
+
+```bash
+pnpm --filter @ugel/reporting-and-analytics exec vitest run test/monthly-submission-postgres.spec.ts
+```
+
+La prueba inicia los controladores de reporte y remisión en un puerto local, crea su esquema y usa bloqueos de PostgreSQL para que ambas solicitudes alcancen el intento de inserción antes de confirmar. Comprueba la constancia única, el historial, los conflictos y la reversión si no se puede guardar la auditoría inicial. La ejecución normal de Vitest omite esta suite si `S11_PG_URL` no está definida. El ejecutor no elimina la base.

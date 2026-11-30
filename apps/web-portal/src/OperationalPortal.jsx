@@ -22,16 +22,19 @@ export function DirectorOperationalView({
   error = null,
   onPeriodChange,
   onSubmit,
+  reportVersion,
+  reportGeneratedAt,
+  preview, onPreview, previewLoading, previewError,
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleConfirm() {
     setConfirmOpen(false);
-    if (!onSubmit) return;
+    if (!onSubmit || !reportVersion || preview?.version !== reportVersion) return;
     setSubmitting(true);
     try {
-      await onSubmit({ institution, period, version: "v1.0" });
+      await onSubmit({ institution, period, version: reportVersion });
     } finally {
       setSubmitting(false);
     }
@@ -105,11 +108,25 @@ export function DirectorOperationalView({
             El reporte del periodo se encuentra en estado <strong>Borrador</strong>. Una vez
             remitido, Personal UGEL podrá acceder al consolidado para su revisión formal.
           </p>
+          {reportVersion ? <dl className="receipt-details">
+            <dt>Versión de Formato 01</dt><dd style={{ overflowWrap: "anywhere" }}>{reportVersion}</dd>
+            <dt>Generado</dt><dd>{formatLima(reportGeneratedAt)} (Lima)</dd>
+          </dl> : <p>No hay una versión disponible para remitir.</p>}
+          {reportVersion && <button type="button" className="btn" onClick={onPreview} disabled={!onPreview || previewLoading}>
+            {previewLoading ? "Cargando vista previa…" : "Ver contenido del reporte"}
+          </button>}
+          {previewError && <p role="alert">{previewError}</p>}
+          {preview?.version === reportVersion && preview?.content && (
+            <section aria-labelledby="report-preview-title">
+              <h3 id="report-preview-title">Vista previa de Formato 01</h3>
+              <pre tabIndex={0} aria-labelledby="report-preview-title" style={{ overflow: "auto", maxHeight: "20rem", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{preview.content}</pre>
+            </section>
+          )}
           <div className="portal-actions">
             <button
               type="button"
               className="btn btn-primary"
-              disabled={submitting}
+              disabled={submitting || !reportVersion || preview?.version !== reportVersion}
               onClick={() => setConfirmOpen(true)}
             >
               {submitting ? "Remitiendo..." : "Remitir cierre mensual"}
@@ -229,149 +246,158 @@ export function PersonalOperationalView({
   );
 }
 
+const DIRECTORY_BASE = import.meta.env.VITE_DIRECTORY_BASE ?? "http://localhost:3003";
+
 export function OperationalPortal() {
-  const [activeRole, setActiveRole] = useState("DIRECTOR"); // "DIRECTOR" | "PERSONAL"
-  const [period, setPeriod] = useState("2026-11");
-  const [institution] = useState("IE-001");
+  const [session, setSession] = useState(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [error, setError] = useState(null);
 
-  // Director state
-  const [directorSubmission, setDirectorSubmission] = useState(null);
-  const [directorHistory, setDirectorHistory] = useState([]);
-  const [directorLoading, setDirectorLoading] = useState(false);
-  const [directorError, setDirectorError] = useState(null);
-
-  // Personal state
-  const [personalSubmissions, setPersonalSubmissions] = useState([]);
-  const [personalLoading, setPersonalLoading] = useState(false);
-  const [personalError, setPersonalError] = useState(null);
-
-  // Fetch Director status
-  async function loadDirectorStatus() {
-    setDirectorLoading(true);
-    setDirectorError(null);
+  async function signIn(event) {
+    event.preventDefault();
+    if (signingIn) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setSigningIn(true);
+    setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/submissions/monthly/${institution}/${period}`, {
-        headers: {
-          "X-User-Id": "dir-001",
-          "X-User-Role": "DIRECTOR_IE",
-          "X-User-Institution": institution,
-        },
-      });
-      if (res.status === 404) {
-        setDirectorSubmission(null);
-        setDirectorHistory([]);
-      } else if (!res.ok) {
-        throw new Error(`Error del servidor (${res.status})`);
-      } else {
-        const data = await res.json();
-        setDirectorSubmission(data.submission);
-        setDirectorHistory(data.history || []);
-      }
-    } catch (err) {
-      setDirectorError(err.message || "No se pudo consultar el estado del cierre");
-    } finally {
-      setDirectorLoading(false);
-    }
-  }
-
-  // Fetch Personal status
-  async function loadPersonalInbox() {
-    setPersonalLoading(true);
-    setPersonalError(null);
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/submissions/monthly?period=${period}`, {
-        headers: {
-          "X-User-Id": "pers-01",
-          "X-User-Role": "ESPECIALISTA_UGEL",
-        },
-      });
-      if (!res.ok) throw new Error(`Error del servidor (${res.status})`);
-      const data = await res.json();
-      setPersonalSubmissions(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setPersonalError(err.message || "No se pudo consultar la bandeja de Personal");
-    } finally {
-      setPersonalLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (activeRole === "DIRECTOR") {
-      loadDirectorStatus();
-    } else {
-      loadPersonalInbox();
-    }
-  }, [activeRole, period]);
-
-  // Handle director submit
-  async function handleDirectorSubmit(draft) {
-    setDirectorLoading(true);
-    setDirectorError(null);
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/submissions/monthly`, {
+      const response = await fetch(`${DIRECTORY_BASE}/api/v1/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-User-Id": "dir-001",
-          "X-User-Role": "DIRECTOR_IE",
-          "X-User-Institution": institution,
-        },
-        body: JSON.stringify(draft),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: values.get("email"), password: values.get("password") }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.message || `Error al remitir (${res.status})`);
+      if (!response.ok) throw new Error("No se pudo iniciar sesión. Revise sus credenciales.");
+      const { token, user } = await response.json();
+      const validRole = user?.rol === "DIRECTOR_IE"
+        ? typeof user.ie_scope === "string" && Boolean(user.ie_scope.trim())
+        : ["ESPECIALISTA_UGEL", "ADMINISTRADOR"].includes(user?.rol) && user.ie_scope === null;
+      if (!validRole || typeof token !== "string" || !token) {
+        throw new Error("La cuenta no tiene acceso al portal de cierre.");
       }
-      await loadDirectorStatus();
-    } catch (err) {
-      setDirectorError(err.message || "Error al procesar la remisión");
+      form.reset();
+      setSession({ token, user });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo iniciar sesión.");
     } finally {
-      setDirectorLoading(false);
+      setSigningIn(false);
     }
   }
+
+  if (session) return <AuthenticatedPortal session={session} onExit={() => setSession(null)} />;
 
   return (
-    <div className="operational-portal-root">
-      <nav className="role-nav" aria-label="Selección de actor operativo">
-        <span className="role-nav-label">Sesión institucional:</span>
-        <button
-          type="button"
-          className={`role-tab ${activeRole === "DIRECTOR" ? "active" : ""}`}
-          onClick={() => setActiveRole("DIRECTOR")}
-          aria-current={activeRole === "DIRECTOR" ? "page" : undefined}
-        >
-          Director (IE-001)
-        </button>
-        <button
-          type="button"
-          className={`role-tab ${activeRole === "PERSONAL" ? "active" : ""}`}
-          onClick={() => setActiveRole("PERSONAL")}
-          aria-current={activeRole === "PERSONAL" ? "page" : undefined}
-        >
-          Personal UGEL
-        </button>
-      </nav>
+    <section className="portal-scope" aria-labelledby="sign-in-heading">
+      <h2 id="sign-in-heading">Iniciar sesión</h2>
+      {error && <p role="alert">{error}</p>}
+      <form className="portal-controls" onSubmit={signIn}>
+        <label>Correo institucional <input name="email" type="email" autoComplete="username" required /></label>
+        <label>Contraseña <input name="password" type="password" autoComplete="current-password" required /></label>
+        <button type="submit" className="btn btn-primary" disabled={signingIn}>{signingIn ? "Ingresando…" : "Ingresar"}</button>
+      </form>
+    </section>
+  );
+}
 
-      {activeRole === "DIRECTOR" ? (
-        <DirectorOperationalView
-          institution={institution}
-          period={period}
-          submission={directorSubmission}
-          history={directorHistory}
-          loading={directorLoading}
-          error={directorError}
-          onPeriodChange={setPeriod}
-          onSubmit={handleDirectorSubmit}
-        />
+function AuthenticatedPortal({ session, onExit }) {
+  const { token, user } = session;
+  const isDirector = user.rol === "DIRECTOR_IE";
+  const institution = user.ie_scope;
+  const [period, setPeriod] = useState("2026-11");
+  const [refresh, setRefresh] = useState(0);
+  const [result, setResult] = useState(null);
+  const [submissionError, setSubmissionError] = useState(null);
+  const [previewState, setPreviewState] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const base = `${API_BASE}/api/v1/submissions/monthly`;
+    const url = isDirector
+      ? `${base}/${encodeURIComponent(institution)}/${encodeURIComponent(period)}`
+      : `${base}?period=${encodeURIComponent(period)}`;
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } });
+        let data;
+        if (response.status === 404 && isDirector) data = { submission: null, history: [] };
+        else {
+          if (!response.ok) throw new Error(response.status === 401 ? "Sesión no válida. Cierre sesión y vuelva a ingresar." : "No se pudo consultar el cierre.");
+          data = await response.json();
+        }
+        if (isDirector && !data.submission) {
+          const version = await fetch(`${url}/version`, {
+            signal: controller.signal, headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!version.ok) throw new Error("No se pudo consultar la versión de Formato 01.");
+          const { report } = await version.json();
+          data = { ...data, report };
+        }
+        if (!controller.signal.aborted) setResult({ period, refresh, data });
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ period, refresh, error: error.message });
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [token, institution, isDirector, period, refresh]);
+
+  async function loadPreview(version) {
+    const context = { period, version };
+    setPreviewState({ ...context, loading: true });
+    try {
+      const url = `${API_BASE}/api/v1/submissions/monthly/${encodeURIComponent(institution)}/${encodeURIComponent(period)}/version/${encodeURIComponent(version)}`;
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("No se pudo obtener el contenido del reporte.");
+      const data = await response.json();
+      if (data.version !== version || typeof data.content !== "string" || !data.content.trim()) {
+        throw new Error("El contenido no corresponde a la versión solicitada.");
+      }
+      setPreviewState({ ...context, data });
+    } catch (error) {
+      setPreviewState({ ...context, error: error.message });
+    }
+  }
+
+  async function submitDraft(draft) {
+    setSubmissionError(null);
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/submissions/monthly`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 409
+          ? "La versión no se pudo remitir. Vuelva a consultar el periodo."
+          : "No se pudo remitir el cierre.");
+      }
+      setRefresh((count) => count + 1);
+    } catch (error) {
+      setSubmissionError({ period, message: error.message });
+    }
+  }
+
+  const current = result?.period === period && result.refresh === refresh ? result : null;
+  const availableVersion = current?.data?.report?.version;
+  const preview = previewState?.period === period && previewState?.version === availableVersion ? previewState : null;
+  return (
+    <div className="operational-portal-root">
+      <div className="role-nav">
+        <span>{isDirector ? `Mi institución: ${institution}` : "Personal UGEL"}</span>
+        <button type="button" className="btn" onClick={onExit}>Cerrar sesión</button>
+      </div>
+      {isDirector ? (
+        <DirectorOperationalView institution={institution} period={period} loading={!current}
+          error={current?.error ?? (submissionError?.period === period ? submissionError.message : null)}
+          submission={current?.data?.submission} history={current?.data?.history}
+          reportVersion={availableVersion} reportGeneratedAt={current?.data?.report?.generatedAt}
+          preview={preview?.data} previewError={preview?.error} previewLoading={preview?.loading}
+          onPreview={availableVersion ? () => loadPreview(availableVersion) : undefined}
+          onSubmit={submitDraft}
+          onPeriodChange={(next) => { setPreviewState(null); setPeriod(next); }} />
       ) : (
-        <PersonalOperationalView
-          period={period}
-          submissions={personalSubmissions}
-          loading={personalLoading}
-          error={personalError}
-          onPeriodChange={setPeriod}
-          onRefresh={loadPersonalInbox}
-        />
+        <PersonalOperationalView period={period} loading={!current} error={current?.error}
+          submissions={Array.isArray(current?.data) ? current.data : []}
+          onPeriodChange={setPeriod} onRefresh={() => setRefresh((count) => count + 1)} />
       )}
     </div>
   );

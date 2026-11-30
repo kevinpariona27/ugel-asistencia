@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
@@ -10,7 +12,11 @@ E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-8}"
 fetch_with_deadline() {
   local url="$1" deadline="$2" remaining=$((deadline - SECONDS))
   (( remaining > 0 )) || return 28
-  curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  if [[ "${3:-}" == "authenticated" ]]; then
+    report_curl --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  else
+    curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  fi
 }
 
 wait_for_http() {
@@ -60,7 +66,7 @@ echo "Gateway response: $resp"
 echo "--- 2. Verificacion de incidencias normativas trazables a R.S.G. 326-2017 ---"
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$test_date" "$deadline")" && INC="$inc_data" python3 - <<'PY'
+  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$test_date" "$deadline" authenticated)" && INC="$inc_data" python3 - <<'PY'
 import json, os
 data = json.loads(os.environ["INC"])
 incidencias = data if isinstance(data, list) else data.get("incidencias", [])
@@ -93,19 +99,19 @@ justif_body="$(cat <<EOF
 }
 EOF
 )"
-justif_resp="$(curl --fail --silent --show-error -H 'content-type: application/json' -d "$justif_body" "$ENGINE_URL/api/v1/justifications")"
+justif_resp="$(report_curl -H 'content-type: application/json' -d "$justif_body" "$ENGINE_URL/api/v1/justifications")"
 echo "Justification response: $justif_resp"
 justif_id="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["admisible"] is True; print(d["id"])' "$justif_resp")"
 
-# Aprobacion de la justificacion por el director
-resolve_body='{"decision": "APROBADO", "aprobadoPor": "Director IE-001"}'
-resolve_resp="$(curl --fail --silent --show-error -H 'content-type: application/json' -d "$resolve_body" "$ENGINE_URL/api/v1/permissions/$justif_id/resolve")"
+# Aprobacion de la justificacion por Personal UGEL
+resolve_body='{"decision": "APROBADO"}'
+resolve_resp="$(report_curl -H 'content-type: application/json' -d "$resolve_body" "$ENGINE_URL/api/v1/permissions/$justif_id/resolve")"
 echo "Resolve response: $resolve_resp"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["estado"] == "APROBADO"' "$resolve_resp"
 echo "OK: Justificacion de omision aprobada dentro del plazo de 24h"
 
 echo "--- 4. Calculo y liquidacion auditable de descuentos (RF-15 / HU-11) ---"
-discount_resp="$(curl --fail --silent --show-error "$ENGINE_URL/api/v1/discounts/IE-001/$periodo/D-002")"
+discount_resp="$(report_curl "$ENGINE_URL/api/v1/discounts/IE-001/$periodo/D-002")"
 echo "Discount response for D-002: $discount_resp"
 python3 -c '
 import json, sys

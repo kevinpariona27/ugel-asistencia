@@ -51,7 +51,7 @@ export class IngestController {
         continue;
       }
 
-      const consent = await this.consentGate.checkConsent(mark.userPin);
+      const consent = await this.consentGate.checkConsent(batch.ieId, mark.userPin);
 
       const res = await this.idempotency.processMark({
         deviceSerial: batch.deviceSerial,

@@ -3,8 +3,14 @@ import { NestFactory } from "@nestjs/core";
 import {
   Body,
   Controller,
+  type CanActivate,
+  type ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UseGuards,
   Get,
   Inject,
+  Header,
   Module,
   NotFoundException,
   Param,
@@ -12,6 +18,7 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
 } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
@@ -21,6 +28,7 @@ import { CacheService } from "./cache.service";
 import { FormatsGenerator } from "./format-generator";
 import { ExportService } from "./export.service";
 import { getPool, ensureSchema } from "./db";
+import { readOperationalActor } from "@ugel/contracts";
 import { MonthlySubmissionService, type ActorContext } from "./monthly-submission.service";
 
 @Controller("api/v1/submissions/monthly")
@@ -31,12 +39,9 @@ export class MonthlySubmissionController {
   ) {}
 
   private extractActor(req: any): ActorContext {
-    // S1: Identidad y alcance derivados del contexto autenticado (headers del gateway o proxy)
-    const id = req.headers?.["x-user-id"] ?? req.user?.id ?? "anonymous";
-    const role = req.headers?.["x-user-role"] ?? req.user?.rol ?? req.user?.role ?? "UNKNOWN";
-    const institution =
-      req.headers?.["x-user-institution"] ?? req.user?.ie_id ?? req.user?.institution ?? null;
-    return { id: String(id), role: String(role), institution: institution ? String(institution) : null };
+    const actor = readOperationalActor(req.headers?.authorization);
+    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
+    return actor;
   }
 
   @Post()
@@ -46,6 +51,22 @@ export class MonthlySubmissionController {
   ) {
     const actor = this.extractActor(req);
     return await this.submissionService.submitMonthlyClose(actor, body);
+  }
+
+  @Get(":institution/:period/version")
+  async getVersion(@Req() req: any, @Param("institution") institution: string, @Param("period") period: string) {
+    return { report: await this.submissionService.getAvailableVersion(this.extractActor(req), institution, period) };
+  }
+
+  @Get(":institution/:period/version/:version")
+  @Header("Cache-Control", "no-store")
+  async getVersionPreview(
+    @Req() req: any,
+    @Param("institution") institution: string,
+    @Param("period") period: string,
+    @Param("version") version: string,
+  ) {
+    return await this.submissionService.getVersionPreview(this.extractActor(req), institution, period, version);
   }
 
   @Get(":institution/:period")
@@ -159,8 +180,30 @@ class DashboardController {
   }
 }
 
+type ReportRequest = IncomingMessage & {
+  params?: { ieId?: string };
+  reportActorId: string;
+};
+
+@Injectable()
+class ReportAccessGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const http = context.switchToHttp();
+    const request = http.getRequest<ReportRequest>();
+    http.getResponse<ServerResponse>().setHeader("Cache-Control", "no-store");
+    const actor = readOperationalActor(request.headers.authorization);
+    if (!actor) throw new UnauthorizedException("Sesión operativa requerida");
+    if (actor.role === "DIRECTOR_IE" && request.params?.ieId !== actor.institution) {
+      throw new ForbiddenException("El reporte no está disponible para su institución.");
+    }
+    request.reportActorId = actor.id;
+    return true;
+  }
+}
+
 @Controller("api/v1/reports")
-class ReportController {
+@UseGuards(ReportAccessGuard)
+export class ReportController {
   constructor(
     @Inject(FormatsGenerator) private readonly formatsGenerator: FormatsGenerator,
     @Inject(ExportService) private readonly exportService: ExportService,
@@ -185,11 +228,11 @@ class ReportController {
   async exportFormat01(
     @Param("ieId") ieId: string,
     @Param("periodo") periodo: string,
-    @Query("generadoPor") generadoPor = "SISTEMA",
+    @Req() req: ReportRequest,
     @Res() res: ServerResponse,
   ) {
     const report = await this.formatsGenerator.generateFormato01(ieId, periodo);
-    const exp = await this.exportService.exportFormato01ToCsv(report, generadoPor);
+    const exp = await this.exportService.exportFormato01ToCsv(report, req.reportActorId);
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${exp.filename}"`);
@@ -217,11 +260,11 @@ class ReportController {
   async exportFormat02(
     @Param("ieId") ieId: string,
     @Param("periodo") periodo: string,
-    @Query("generadoPor") generadoPor = "SISTEMA",
+    @Req() req: ReportRequest,
     @Res() res: ServerResponse,
   ) {
     const report = await this.formatsGenerator.generateFormato02(ieId, periodo);
-    const exp = await this.exportService.exportFormato02ToCsv(report, generadoPor);
+    const exp = await this.exportService.exportFormato02ToCsv(report, req.reportActorId);
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="${exp.filename}"`);
@@ -354,7 +397,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3004);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, process.env.HTTP_BIND_HOST ?? "0.0.0.0");
   console.log(`[reporting] escuchando en :${port}`);
 
   // WebSocket en vivo (ADR-012): /ws/attendance

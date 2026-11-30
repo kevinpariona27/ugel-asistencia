@@ -16,9 +16,11 @@ import {
   ensureSchema,
   type Ie,
   type Docente,
-  type Consentimiento,
-  LEGAL_CONSENT_TEXT_LEY_29733,
+
+
 } from "./db";
+import { ConsentController, ConsentLookupController } from "./consent.controller";
+import { InternalSyncController } from "./internal-sync.controller";
 import { AuthService, requireSigningSecret } from "./auth.service";
 import { MasterPublisherService } from "./publisher.service";
 import { RbacGuard, Roles, RequireIeScope } from "./rbac.guard";
@@ -31,84 +33,6 @@ class AuthController {
   @Post("login")
   async login(@Body() body: { email: string; password?: string }) {
     return await this.authService.login(body.email, body.password);
-  }
-}
-
-@Controller("api/v1/consent")
-class ConsentController {
-  constructor(
-    @Inject(AuthService) private readonly authService: AuthService,
-    @Inject(MasterPublisherService) private readonly publisher: MasterPublisherService,
-  ) {}
-
-  /**
-   * Consulta pública/interna del estado de consentimiento para el gateway (Ley 29733).
-   */
-  @Get(":pin")
-  async getConsent(@Param("pin") pin: string) {
-    const { rows } = await getPool().query(
-      `SELECT docente_codigo, estado, otorgado_at, revocado_at FROM consentimientos WHERE docente_codigo = $1`,
-      [pin],
-    );
-    if (rows.length === 0) {
-      return {
-        docenteCodigo: pin,
-        estado: "NO_REGISTRADO",
-        otorgado: false,
-      };
-    }
-    const row = rows[0];
-    return {
-      docenteCodigo: row.docente_codigo,
-      estado: row.estado,
-      otorgado: row.estado === "OTORGADO",
-      otorgadoAt: row.otorgado_at,
-      revocadoAt: row.revocado_at,
-    };
-  }
-
-  @Post(":pin/grant")
-  async grantConsent(@Param("pin") pin: string) {
-    await getPool().query(
-      `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
-       VALUES ($1, $2, now(), NULL, 'OTORGADO')
-       ON CONFLICT (docente_codigo) DO UPDATE
-         SET estado = 'OTORGADO', otorgado_at = now(), revocado_at = NULL`,
-      [pin, LEGAL_CONSENT_TEXT_LEY_29733],
-    );
-
-    await this.publisher.publishMasterDataChanged({
-      eventId: randomUUID(),
-      schemaVersion: 1,
-      entity: "DOCENTE",
-      ieId: null,
-      version: String(Date.now()),
-      operation: "UPSERT",
-    });
-
-    return { docenteCodigo: pin, estado: "OTORGADO", mensaje: "Consentimiento otorgado con éxito" };
-  }
-
-  @Post(":pin/revoke")
-  async revokeConsent(@Param("pin") pin: string) {
-    await getPool().query(
-      `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
-       VALUES ($1, $2, NULL, now(), 'REVOCADO')
-       ON CONFLICT (docente_codigo) DO UPDATE
-         SET estado = 'REVOCADO', revocado_at = now()`,
-      [pin, LEGAL_CONSENT_TEXT_LEY_29733],
-    );
-
-    await this.publisher.publishMasterDataChanged({
-      eventId: randomUUID(),
-      schemaVersion: 1,
-      entity: "DOCENTE",
-      ieId: null,
-      version: String(Date.now()),
-      operation: "UPSERT",
-    });
-
-    return { docenteCodigo: pin, estado: "REVOCADO", mensaje: "Consentimiento revocado con éxito" };
   }
 }
 
@@ -150,14 +74,6 @@ class CatalogController {
       [body.codigo, body.nombre, ieCodigo, body.dni ?? "00000000", body.apellidos ?? "Docente"],
     );
 
-    // Otorgar consentimiento automáticamente si no existe para tests
-    await getPool().query(
-      `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, estado)
-       VALUES ($1, $2, now(), 'OTORGADO')
-       ON CONFLICT (docente_codigo) DO NOTHING`,
-      [body.codigo, LEGAL_CONSENT_TEXT_LEY_29733],
-    );
-
     // Publicación a RabbitMQ para alimentar la réplica del attendance-engine
     await this.publisher.publishMasterDataChanged({
       eventId: randomUUID(),
@@ -185,29 +101,6 @@ class CatalogController {
   }
 }
 
-/** Endpoints internos sin autenticación para sincronización de réplica y healthcheck */
-@Controller("api/v1/internal")
-class InternalSyncController {
-  @Get("replica/export")
-  async exportMasterData() {
-    const pool = getPool();
-    const ies = (await pool.query(`SELECT codigo, nombre, nivel, modalidad FROM ii_ee`)).rows;
-    const docentes = (
-      await pool.query(
-        `SELECT d.codigo, d.nombre, d.ie_codigo, d.dni, d.apellidos, d.estado, c.estado as consentimiento
-         FROM docentes d
-         LEFT JOIN consentimientos c ON c.docente_codigo = d.codigo`,
-      )
-    ).rows;
-    return {
-      version: String(Date.now()),
-      timestamp: new Date().toISOString(),
-      ies,
-      docentes,
-    };
-  }
-}
-
 @Controller()
 class HealthController {
   @Get("health")
@@ -220,6 +113,7 @@ class HealthController {
   controllers: [
     AuthController,
     ConsentController,
+    ConsentLookupController,
     CatalogController,
     InternalSyncController,
     HealthController,
@@ -235,7 +129,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3003);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, process.env.HTTP_BIND_HOST ?? "0.0.0.0");
   console.log(`[institution-directory] escuchando en :${port}`);
 }
 bootstrap();

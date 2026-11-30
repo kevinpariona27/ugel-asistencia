@@ -31,6 +31,7 @@ export interface AttendanceEventV1 {
   type: "IN" | "OUT";
   status: "ACCEPTED" | "FOR_REVIEW";
   ieId: string;
+  traceparent?: string;
 }
 
 /** AttendanceConsolidated v1 */
@@ -82,3 +83,4 @@ export interface OperationalAlertV1 {
 }
 
 export const SCHEMA_VERSION = 1 as const;
+export { readOperationalActor } from "./operational-actor";

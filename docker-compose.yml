@@ -73,6 +73,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-}
       PORT: 3001
     volumes:
       - .:/workspace
@@ -98,6 +99,9 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/engine
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      JWT_SECRET: ${JWT_SECRET:-}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-}
+      ENABLE_REPLICA_TEST_HOOK: ${ENABLE_REPLICA_TEST_HOOK:-false}
       PORT: 3002
     volumes:
       - .:/workspace
@@ -124,6 +128,9 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       JWT_SECRET: ${JWT_SECRET:-}
       DEMO_ACCOUNT_SCRYPT_HASH: ${DEMO_ACCOUNT_SCRYPT_HASH:-}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-}
+      ENABLE_SYNTHETIC_CONSENT_SEED: ${ENABLE_SYNTHETIC_CONSENT_SEED:-false}
       PORT: 3003
     volumes:
       - .:/workspace
@@ -147,6 +154,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/reporting
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      JWT_SECRET: ${JWT_SECRET:-}
       PORT: 3004
     volumes:
       - .:/workspace
@@ -222,6 +230,7 @@ services:
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/web-portal dev -- --host 0.0.0.0 --port 5173"
     environment:
       VITE_API_BASE: http://localhost:3004
+      VITE_DIRECTORY_BASE: ${VITE_DIRECTORY_BASE:-http://localhost:3003}
     volumes:
       - .:/workspace
     ports:

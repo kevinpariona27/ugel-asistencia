@@ -7,7 +7,7 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
   let mockClient: any;
   let mockPool: any;
 
-  const draft = { institution: "IE-001", period: "2026-11", version: "v1.0" };
+  const draft = { institution: "IE-001", period: "2026-11", version: "a".repeat(64) };
   const director = { id: "user-dir-1", role: "DIRECTOR_IE", institution: "IE-001" };
   const specialist = { id: "user-esp-1", role: "ESPECIALISTA_UGEL", institution: null };
 
@@ -24,6 +24,17 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
     service = new MonthlySubmissionService(mockPool);
   });
 
+  it("rejects a new submission without a stored report for the same institution and period", async () => {
+    mockClient.query.mockResolvedValue({ rows: [] });
+    await expect(service.submitMonthlyClose(director, draft)).rejects.toThrow(ConflictException);
+    expect(mockClient.query.mock.calls.some(([sql]: [string]) => sql.includes("INSERT INTO remisiones_mensuales"))).toBe(false);
+  });
+
+  it("does not read versions outside the director's institution", async () => {
+    await expect(service.getAvailableVersion(director, "IE-002", draft.period)).rejects.toThrow(ForbiddenException);
+    expect(mockPool.query).not.toHaveBeenCalled();
+  });
+
   it("creates a submission and history entry atomically when not previously submitted", async () => {
     // 1. BEGIN
     // 2. SELECT existing -> empty
@@ -32,7 +43,8 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
       if (sql.includes("FROM remisiones_mensuales") && sql.includes("institution = $1")) {
         return Promise.resolve({ rows: [] });
       }
-      if (sql.includes("INSERT INTO remisiones_mensuales")) {
+      if (sql.includes("FROM reportes_generados")) return Promise.resolve({ rows: [{ id: 9 }] });
+          if (sql.includes("INSERT INTO remisiones_mensuales")) {
         return Promise.resolve({
           rows: [{
             id: 10,
@@ -180,11 +192,10 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
           if (sql.includes("FROM remisiones_mensuales") && sql.includes("institution = $1")) {
             return { rows: committedRow ? [committedRow] : [] };
           }
+          if (sql.includes("FROM reportes_generados")) return Promise.resolve({ rows: [{ id: 9 }] });
           if (sql.includes("INSERT INTO remisiones_mensuales")) {
             if (committedRow) {
-              const err: any = new Error("duplicate key value violates unique constraint");
-              err.code = "23505";
-              throw err;
+              return { rows: [] };
             }
             committedRow = {
               id: 99,
@@ -215,4 +226,18 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
     expect(second.receipt).toBe("REC-IE-001-2026-11-CONCURRENT123");
     expect([first.status, second.status].sort()).toEqual(["created", "replayed"]);
   });
+});
+
+it("reads exact preview content only within the director's institution and period", async () => {
+  const version = "b".repeat(64);
+  const row = { version, content: '"Synthetic CSV"' };
+  const query = vi.fn().mockResolvedValue({ rows: [row] });
+  const service = new MonthlySubmissionService({ query } as never);
+  const actor = { id: "1", role: "DIRECTOR_IE", institution: "IE-001" };
+  await expect(service.getVersionPreview(actor, "IE-001", "2026-11", version)).resolves.toEqual(row);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("checksum_sha256 = $3"), ["IE-001", "2026-11", version]);
+  await expect(service.getVersionPreview(actor, "IE-002", "2026-11", version)).rejects.toThrow(ForbiddenException);
+  expect(query).toHaveBeenCalledTimes(1);
+  query.mockResolvedValue({ rows: [] });
+  await expect(service.getVersionPreview(actor, "IE-001", "2026-10", version)).rejects.toThrow(NotFoundException);
 });

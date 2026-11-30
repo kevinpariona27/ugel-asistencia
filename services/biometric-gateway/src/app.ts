@@ -34,7 +34,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3001);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, process.env.HTTP_BIND_HOST ?? "0.0.0.0");
   console.log(`[biometric-gateway] escuchando en :${port}`);
 }
 bootstrap();

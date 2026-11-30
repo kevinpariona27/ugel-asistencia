@@ -12,11 +12,16 @@ test("DirectorOperationalView renders draft state with confirmation modal and su
       institution: "IE-001",
       period: "2026-11",
       submission: null,
+      reportVersion: "a".repeat(64),
+      preview: { version: "a".repeat(64), content: "<script>Synthetic</script>" },
       loading: false,
     }));
     assert.match(html, /Cierre mensual/);
     assert.match(html, /IE-001/);
     assert.match(html, /Borrador/);
+    assert.match(html, /Versión de Formato 01/);
+    assert.match(html, /&lt;script&gt;Synthetic&lt;\/script&gt;/);
+    assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>Remitir cierre mensual/);
     assert.match(html, /Remitir cierre mensual/);
     assert.match(html, /Confirmar remisión/);
     assert.doesNotMatch(html, /Datos sintéticos · Solo lectura/);
@@ -81,6 +86,19 @@ test("PersonalOperationalView renders inbox with received submissions and detail
     assert.match(html, /IE-001/);
     assert.match(html, /REC-IE-001-2026-11-2F352E2CDF4C/);
     assert.match(html, /dir-001/);
+  } finally {
+    await vite.close();
+  }
+});
+
+test("operational portal initially requires sign-in and does not offer roles", async () => {
+  const vite = await createServer({ optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } });
+  try {
+    const { OperationalPortal } = await vite.ssrLoadModule("/src/OperationalPortal.jsx");
+    const html = renderToStaticMarkup(React.createElement(OperationalPortal));
+    assert.match(html, /Iniciar sesión/);
+    assert.match(html, /autocomplete="current-password"/i);
+    assert.doesNotMatch(html, /Selección de actor operativo|Director \(IE-001\)/);
   } finally {
     await vite.close();
   }
