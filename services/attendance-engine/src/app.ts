@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { readRequiredSecret } from "@ugel/contracts";
 import { Controller, Get, Module } from "@nestjs/common";
 import { EngineConsumer } from "./consumer.service";
 import { AttendanceController } from "./attendance.controller";
@@ -23,6 +24,8 @@ class HealthController {
 export class AppModule {}
 
 async function bootstrap() {
+  // Fail fast: replica sync with institution-directory needs its dedicated token.
+  readRequiredSecret("REPLICA_SERVICE_TOKEN");
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3002);

@@ -1,19 +1,14 @@
-import { Controller, Get, Header, Headers, UnauthorizedException } from "@nestjs/common";
-import { timingSafeEqual } from "node:crypto";
+import { Controller, Get, Header, UseGuards } from "@nestjs/common";
 import { getPool } from "./db";
+import { ReplicaServiceTokenGuard } from "./service-token.guard";
 
-/** Internal replica export for the attendance engine. */
+/** Internal replica export for the attendance engine: only with REPLICA_SERVICE_TOKEN. */
 @Controller("api/v1/internal")
+@UseGuards(ReplicaServiceTokenGuard)
 export class InternalSyncController {
   @Get("replica/export")
   @Header("Cache-Control", "no-store")
-  async exportMasterData(@Headers("authorization") authorization?: string) {
-    const secret = process.env.REPLICA_SERVICE_TOKEN;
-    const supplied = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(authorization ?? "")?.[1];
-    if (!secret || !/^[A-Za-z0-9_-]{43}$/.test(secret) || !supplied ||
-        !timingSafeEqual(Buffer.from(secret), Buffer.from(supplied))) {
-      throw new UnauthorizedException("Credencial de servicio requerida");
-    }
+  async exportMasterData() {
     const pool = getPool();
     const ies = (await pool.query(`SELECT codigo, nombre, nivel, modalidad FROM ii_ee`)).rows;
     const docentes = (
@@ -31,4 +26,3 @@ export class InternalSyncController {
     };
   }
 }
-

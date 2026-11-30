@@ -48,6 +48,12 @@ cp .env.example .env
 make up
 ```
 
+**Autenticación.** `institution-directory` exige `JWT_SECRET`, `CONSENT_SERVICE_TOKEN` y `REPLICA_SERVICE_TOKEN`; `biometric-gateway` exige `CONSENT_SERVICE_TOKEN` y `attendance-engine` exige `REPLICA_SERVICE_TOKEN`. Ninguno tiene valor por defecto en el código y el servicio no arranca si faltan o tienen menos de 32 caracteres. Los valores de `.env.example` y `docker-compose.yml` son solo para desarrollo.
+- El login verifica la contraseña contra un hash `scrypt$<sal>$<hash>`. Los usuarios sintéticos se siembran con `SEED_USER_PASSWORD` (o con `DEMO_ACCOUNT_SCRYPT_HASH`, un hash ya calculado en ese formato); sin ninguna de las dos no se siembran usuarios.
+- `GET /api/v1/consent/:pin` y `GET /api/v1/internal/consent/:ie/:pin` solo aceptan el encabezado `x-service-token` con `CONSENT_SERVICE_TOKEN`; `GET /api/v1/internal/replica/export` solo acepta `REPLICA_SERVICE_TOKEN`. Cada token abre únicamente su endpoint.
+- `POST /api/v1/consent/:pin/grant|revoke` exige un JWT de `ADMINISTRADOR`, `ESPECIALISTA_UGEL` o `DIRECTOR_IE`; el director solo gestiona docentes de su IE.
+- En Helm (pendiente de migrar a `CONSENT_SERVICE_TOKEN` y `REPLICA_SERVICE_TOKEN`), `auth.jwtSecret` y `auth.serviceToken` vacíos conservan el secreto existente del clúster o generan uno aleatorio.
+
 ### Entorno Kubernetes Local (k3d + Terraform + Helm)
 - **Terraform** (`deploy/terraform/`): Gestiona el ciclo de vida del clúster k3d, namespaces y ConfigMaps (`terraform apply` exit 0).
 - **Helm Charts** (`deploy/helm/ugel-asistencia`): Despliegue de los 9 microservicios con límites de recursos ajustados al perfil demo (< 2.5 GiB RAM).
@@ -107,9 +113,9 @@ Para I-3, I-5, I-9 y el guion de demo, configure `REPORTING_TOKEN` con el token 
 
 ### Sincronización de réplica
 
-En Compose configure el mismo `REPLICA_SERVICE_TOKEN` en directorio y motor mediante un secreto aleatorio dedicado (32 bytes, base64url sin relleno). No use el secreto JWT ni guarde el valor en Git. Sin ese secreto no hay sincronización; una respuesta de redirección también se rechaza. Mantenga el tráfico de réplica en una red privada o protegida por TLS. Para I-4, solo en un entorno aislado con datos sintéticos, habilite `ENABLE_REPLICA_TEST_HOOK=true` en el motor y suministre esa bandera y `SYNTHETIC_DEMO_PASSWORD` al guion. Mantenga la simulación deshabilitada fuera de esa prueba.
+En Compose configure el mismo `REPLICA_SERVICE_TOKEN` en directorio y motor mediante un secreto aleatorio dedicado (al menos 32 caracteres; p. ej. 32 bytes en base64url sin relleno), enviado en el encabezado `x-service-token`. No use el secreto JWT ni guarde el valor en Git. Sin ese secreto no hay sincronización; una respuesta de redirección también se rechaza. Mantenga el tráfico de réplica en una red privada o protegida por TLS. Para I-4, solo en un entorno aislado con datos sintéticos, habilite `ENABLE_REPLICA_TEST_HOOK=true` en el motor y suministre esa bandera y `SYNTHETIC_DEMO_PASSWORD` al guion. Mantenga la simulación deshabilitada fuera de esa prueba.
 
-El receptor y el directorio requieren `CONSENT_SERVICE_TOKEN` para consultar el estado de procesamiento. Use un secreto aleatorio distinto (32 bytes, base64url sin relleno), solo en la red interna o protegida por TLS. El receptor preserva para revisión las marcas cuya autorización no logra verificar. El alta de personal no autoriza automáticamente el procesamiento. Solo en una base aislada de prueba se pueden inicializar los fixtures con `ENABLE_SYNTHETIC_CONSENT_SEED=true` y un hash de cuentas sintéticas configurado.
+El receptor y el directorio requieren `CONSENT_SERVICE_TOKEN` para consultar el estado de procesamiento. Use un secreto aleatorio distinto (al menos 32 caracteres; p. ej. 32 bytes en base64url sin relleno), solo en la red interna o protegida por TLS. El receptor preserva para revisión las marcas cuya autorización no logra verificar. El alta de personal no autoriza automáticamente el procesamiento. Solo en una base aislada de prueba se pueden inicializar los fixtures con `ENABLE_SYNTHETIC_CONSENT_SEED=true` y un hash de cuentas sintéticas configurado.
 
 ### Aceptación B01: de la marca al Formato 01
 
@@ -117,7 +123,7 @@ En un host Linux de desarrollo con **Docker local**, Compose compatible con `!ov
 
 ```bash
 read -r SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN < <(
-  node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const secret=()=>randomBytes(32).toString("base64url"); const p=secret(),s=randomBytes(16); console.log([p,`scrypt:${s.toString("hex")}:${scryptSync(p,s,64).toString("hex")}`,secret(),secret(),secret()].join(" "))'
+  node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const secret=()=>randomBytes(32).toString("base64url"); const p=secret(),s=randomBytes(16); console.log([p,`scrypt$${s.toString("base64url")}$${scryptSync(p,s,64).toString("base64url")}`,secret(),secret(),secret()].join(" "))'
 )
 export SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN
 export B01_SYNTHETIC=true PORT_GATEWAY=13001 PORT_ENGINE=13002 PORT_DIRECTORY=13003 PORT_REPORTING=13004

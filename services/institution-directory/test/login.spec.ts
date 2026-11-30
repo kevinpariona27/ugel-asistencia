@@ -12,10 +12,10 @@ vi.mock("../src/db", () => ({ getPool: () => ({ query }) }));
 it("issues tokens only for the matching password and rejects legacy placeholders", async () => {
   const auth = new AuthService();
   const password = "synthetic-password-for-test";
-  const salt = Buffer.alloc(16, 42).toString("hex");
-  const hash = scryptSync(password, Buffer.from(salt, "hex"), 64).toString("hex");
+  const salt = Buffer.alloc(16, 42);
+  const hash = scryptSync(password, salt, 64).toString("base64url");
   const row = { id: 1, email: "demo@example.test", nombre: "Demo", rol: "DIRECTOR_IE", ie_scope: "IE-001" };
-  query.mockResolvedValue({ rows: [{ ...row, password_hash: `scrypt:${salt}:${hash}` }] });
+  query.mockResolvedValue({ rows: [{ ...row, password_hash: ["scrypt", salt.toString("base64url"), hash].join("$") }] });
   await expect(auth.login(row.email, "wrong-password")).rejects.toBeInstanceOf(UnauthorizedException);
   await expect(auth.login(row.email, password)).resolves.toMatchObject({ token: expect.any(String), user: row });
   query.mockResolvedValue({ rows: [{ ...row, password_hash: "sha256:placeholder" }] });

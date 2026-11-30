@@ -43,7 +43,10 @@ describe("institution directory database bootstrap", () => {
   ])("requires explicit synthetic configuration for consent fixtures: $environment/$seed/$demo", async ({ environment, seed, demo, expected }) => {
     vi.stubEnv("NODE_ENV", environment);
     vi.stubEnv("ENABLE_SYNTHETIC_CONSENT_SEED", seed);
-    vi.stubEnv("DEMO_ACCOUNT_SCRYPT_HASH", demo ? `scrypt:${"0".repeat(32)}:${"0".repeat(128)}` : undefined);
+    const salt = Buffer.alloc(16).toString("base64url");
+    const key = Buffer.alloc(64).toString("base64url");
+    vi.stubEnv("SEED_USER_PASSWORD", undefined);
+    vi.stubEnv("DEMO_ACCOUNT_SCRYPT_HASH", demo ? ["scrypt", salt, key].join("$") : undefined);
     const query = vi.fn<Queryable["query"]>().mockResolvedValue(undefined);
     try {
       await ensureSchema({ query });

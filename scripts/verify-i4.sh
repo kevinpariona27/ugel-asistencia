@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
-: "${SYNTHETIC_DEMO_PASSWORD:?Configure the synthetic test account password before running I-4.}"
+# Login password of the synthetic accounts: SEED_USER_PASSWORD (or SYNTHETIC_DEMO_PASSWORD in the B01 environment).
+SEED_USER_PASSWORD="${SEED_USER_PASSWORD:-${SYNTHETIC_DEMO_PASSWORD:-}}"
+: "${SEED_USER_PASSWORD:?Configure SEED_USER_PASSWORD (the synthetic account password) before running I-4.}"
 if [[ "${ENABLE_REPLICA_TEST_HOOK:-}" != true ]]; then
   echo "ERROR: I-4 requires ENABLE_REPLICA_TEST_HOOK=true in an isolated synthetic environment." >&2
   exit 1
@@ -10,6 +12,8 @@ fi
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
+# Must match the CONSENT_SERVICE_TOKEN given to institution-directory (dev-only default, same as docker-compose).
+CONSENT_SERVICE_TOKEN="${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}"
 TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-30}"
 E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-5}"
 
@@ -45,9 +49,9 @@ wait_for_http "$ENGINE_URL/health" "Attendance engine"
 # -----------------------------------------------------------------------------
 echo "--- 1. Autenticación JWT y Roles RBAC ---"
 login_synthetic() {
-  SYNTHETIC_DEMO_PASSWORD="$SYNTHETIC_DEMO_PASSWORD" python3 -c '
+  SEED_USER_PASSWORD="$SEED_USER_PASSWORD" python3 -c '
 import json, os, sys
-print(json.dumps({"email": sys.argv[1], "password": os.environ["SYNTHETIC_DEMO_PASSWORD"]}))
+print(json.dumps({"email": sys.argv[1], "password": os.environ["SEED_USER_PASSWORD"]}))
 ' "$1" | curl --fail --silent --show-error -H 'Content-Type: application/json' --data-binary @- "$DIRECTORY_URL/api/v1/auth/login" |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'
 }
@@ -55,6 +59,19 @@ token_dir_001="$(login_synthetic director.ie001@ugel.gob.pe)"
 token_dir_002="$(login_synthetic director.ie002@ugel.gob.pe)"
 token_especialista="$(login_synthetic especialista@ugel.gob.pe)"
 echo "OK: Tokens emitidos correctamente para Director IE-001, Director IE-002 y Especialista UGEL"
+
+# El login rechaza contraseñas incorrectas y ausentes (C1)
+status_bad_pwd="$(curl -s -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe","password":"incorrecta"}' "$DIRECTORY_URL/api/v1/auth/login")"
+status_no_pwd="$(curl -s -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe"}' "$DIRECTORY_URL/api/v1/auth/login")"
+[ "$status_bad_pwd" -eq 401 ] && [ "$status_no_pwd" -eq 401 ] || { echo "ERROR: login aceptó credenciales inválidas ($status_bad_pwd / $status_no_pwd)"; exit 1; }
+echo "OK: Login rechaza contraseña incorrecta y ausente (HTTP 401)"
+
+# Endpoints internos y de consentimiento exigen credenciales (C3/C4)
+status_export="$(curl -s -o /dev/null -w "%{http_code}" "$DIRECTORY_URL/api/v1/internal/replica/export")"
+status_consent_get="$(curl -s -o /dev/null -w "%{http_code}" "$DIRECTORY_URL/api/v1/consent/D-001")"
+status_consent_post="$(curl -s -o /dev/null -w "%{http_code}" -X POST "$DIRECTORY_URL/api/v1/consent/D-001/grant")"
+[ "$status_export" -eq 401 ] && [ "$status_consent_get" -eq 401 ] && [ "$status_consent_post" -eq 401 ] || { echo "ERROR: endpoint sin credenciales respondió ($status_export / $status_consent_get / $status_consent_post)"; exit 1; }
+echo "OK: Exportación interna y consentimiento rechazan llamadas sin credenciales (HTTP 401)"
 
 # -----------------------------------------------------------------------------
 # 2. Control Multi-Tenant estricto de IE (Esc-04)
@@ -102,11 +119,11 @@ REPORTING_TOKEN="$token_especialista" report_curl -X POST "$DIRECTORY_URL/api/v1
 sleep 1.2
 
 # D-001 tiene consentimiento otorgado
-consent_d1="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/D-001")"
+consent_d1="$(curl --fail --silent --show-error -H "x-service-token: $CONSENT_SERVICE_TOKEN" "$DIRECTORY_URL/api/v1/consent/D-001")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is True, f"D-001 fallo: {d}"' "$consent_d1"
 
 # D-020 tiene consentimiento revocado
-consent_d20="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/D-020")"
+consent_d20="$(curl --fail --silent --show-error -H "x-service-token: $CONSENT_SERVICE_TOKEN" "$DIRECTORY_URL/api/v1/consent/D-020")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is False, f"D-020 fallo: {d}"' "$consent_d20"
 echo "OK: Estado de consentimiento consultable: D-001 (OTORGADO), D-020 (REVOCADO)"
 

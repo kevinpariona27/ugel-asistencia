@@ -40,6 +40,15 @@ rabbitmq:
       memory: 128Mi
       cpu: 50m
 
+# Secretos de autenticación: JWT de usuarios y un token dedicado por llamada interna
+# (gateway → directorio para consentimiento; engine → directorio para la réplica).
+# Vacíos = se conserva el valor existente en el clúster o se genera uno aleatorio (48 caracteres).
+# Para fijarlos, páselos con --set auth.jwtSecret=... o un archivo de valores fuera del repositorio.
+auth:
+  jwtSecret: ""
+  consentServiceToken: ""
+  replicaServiceToken: ""
+
 # Microservicios del dominio
 services:
   biometricGateway:

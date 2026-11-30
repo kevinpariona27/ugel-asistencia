@@ -84,3 +84,21 @@ export interface OperationalAlertV1 {
 
 export const SCHEMA_VERSION = 1 as const;
 export { readOperationalActor } from "./operational-actor";
+
+/** Header carrying a dedicated service token on internal service-to-service HTTP calls. */
+export const SERVICE_TOKEN_HEADER = "x-service-token";
+
+/** Minimum length accepted for JWT_SECRET and the dedicated service tokens. */
+export const MIN_SECRET_LENGTH = 32;
+
+/**
+ * Reads a secret from the environment and fails when it is missing or too short.
+ * There is intentionally no fallback value: a missing secret must stop the service.
+ */
+export function readRequiredSecret(name: string, minLength = MIN_SECRET_LENGTH): string {
+  const value = process.env[name];
+  if (!value || value.length < minLength) {
+    throw new Error(`${name} must be set to at least ${minLength} characters`);
+  }
+  return value;
+}

@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { readRequiredSecret } from "@ugel/contracts";
 import { Module, Controller, Get } from "@nestjs/common";
 import { IngestController } from "./ingest.controller";
 import { PublisherService } from "./publisher.service";
@@ -30,6 +31,8 @@ class HealthController {
 export class AppModule {}
 
 async function bootstrap() {
+  // Fail fast: the consent gate needs its dedicated token to query institution-directory.
+  readRequiredSecret("CONSENT_SERVICE_TOKEN");
   await ensureSchema();
   const app = await NestFactory.create(AppModule);
   app.enableCors();

@@ -73,7 +73,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}
       PORT: 3001
     volumes:
       - .:/workspace
@@ -99,8 +99,9 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/engine
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      JWT_SECRET: ${JWT_SECRET:-}
-      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-}
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-dev_only_replica_token_change_me_0123456789}
       ENABLE_REPLICA_TEST_HOOK: ${ENABLE_REPLICA_TEST_HOOK:-false}
       PORT: 3002
     volumes:
@@ -126,10 +127,12 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/directory
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      JWT_SECRET: ${JWT_SECRET:-}
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       DEMO_ACCOUNT_SCRYPT_HASH: ${DEMO_ACCOUNT_SCRYPT_HASH:-}
-      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-}
-      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-ugel_dev_2026}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-dev_only_replica_token_change_me_0123456789}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}
       ENABLE_SYNTHETIC_CONSENT_SEED: ${ENABLE_SYNTHETIC_CONSENT_SEED:-false}
       PORT: 3003
     volumes:
@@ -154,7 +157,8 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/reporting
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      JWT_SECRET: ${JWT_SECRET:-}
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3004
     volumes:
       - .:/workspace

@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { hashPassword, isCurrentPasswordHash } from "./password";
 
 /** BD propia de directory (ADR-003). */
 let pool: Pool | undefined;
@@ -231,25 +232,42 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     ON CONFLICT (serial) DO NOTHING;
   `);
 
-  // Seed synthetic accounts only when explicitly configured; never overwrite existing accounts.
+  // 8. Seed de usuarios sintéticos para RBAC (Esc-04). Sin credencial configurada no se siembra ningún usuario.
+  // Fuentes: SEED_USER_PASSWORD (se guarda como hash scrypt salado por usuario) o, para entornos aislados,
+  // DEMO_ACCOUNT_SCRYPT_HASH (hash `scrypt$<sal>$<hash>` ya calculado). Un hash vigente nunca se sobrescribe;
+  // los marcadores heredados ('sha256:...' u otros formatos) se reemplazan.
+  const seedPassword = process.env.SEED_USER_PASSWORD;
   const demoHash = process.env.DEMO_ACCOUNT_SCRYPT_HASH;
-  if (demoHash) {
-    if (!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(demoHash)) {
-      throw new Error("DEMO_ACCOUNT_SCRYPT_HASH must be a valid scrypt hash");
+  if (demoHash && !isCurrentPasswordHash(demoHash)) {
+    throw new Error("DEMO_ACCOUNT_SCRYPT_HASH must be a valid scrypt$<salt>$<hash> hash");
+  }
+  const seedHash = demoHash ? () => demoHash : seedPassword ? () => hashPassword(seedPassword) : undefined;
+  if (seedHash) {
+    const seedUsers: Array<[string, string, string, string | null]> = [
+      ["admin@ugel.gob.pe", "Admin Sistema", "ADMINISTRADOR", null],
+      ["especialista@ugel.gob.pe", "Especialista UGEL", "ESPECIALISTA_UGEL", null],
+      ["director.ie001@ugel.gob.pe", "Director IE 001", "DIRECTOR_IE", "IE-001"],
+      ["director.ie002@ugel.gob.pe", "Director IE 002", "DIRECTOR_IE", "IE-002"],
+      ["docente.d001@ugel.gob.pe", "Docente 01", "DOCENTE", "IE-001"],
+    ];
+    for (const [email, nombre, rol, ieScope] of seedUsers) {
+      await p.query(
+        `INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (email) DO UPDATE
+           SET rol = EXCLUDED.rol,
+               ie_scope = EXCLUDED.ie_scope,
+               password_hash = CASE
+                 WHEN usuarios.password_hash LIKE 'scrypt$%' THEN usuarios.password_hash
+                 ELSE EXCLUDED.password_hash
+               END`,
+        [email, seedHash(), nombre, rol, ieScope],
+      );
     }
-    await p.query(`
-      INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES
-        ('admin@ugel.gob.pe', $1, 'Admin Sistema', 'ADMINISTRADOR', NULL),
-        ('especialista@ugel.gob.pe', $1, 'Especialista UGEL', 'ESPECIALISTA_UGEL', NULL),
-        ('director.ie001@ugel.gob.pe', $1, 'Director IE 001', 'DIRECTOR_IE', 'IE-001'),
-        ('director.ie002@ugel.gob.pe', $1, 'Director IE 002', 'DIRECTOR_IE', 'IE-002'),
-        ('docente.d001@ugel.gob.pe', $1, 'Docente 01', 'DOCENTE', 'IE-001')
-      ON CONFLICT (email) DO NOTHING
-
-    `, [demoHash]);
+  } else {
+    console.warn("[institution-directory] SEED_USER_PASSWORD no definido: no se siembran usuarios");
   }
 
-  if (process.env.NODE_ENV !== "production" && process.env.ENABLE_SYNTHETIC_CONSENT_SEED === "true" && demoHash) {
+  if (process.env.NODE_ENV !== "production" && process.env.ENABLE_SYNTHETIC_CONSENT_SEED === "true" && seedHash) {
     // 9. Seed de Consentimientos (Ley 29733)
     // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.
     await p.query(
