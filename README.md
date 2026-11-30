@@ -52,7 +52,7 @@ make up
 - El login verifica la contraseña contra un hash `scrypt$<sal>$<hash>`. Los usuarios sintéticos se siembran con `SEED_USER_PASSWORD` (o con `DEMO_ACCOUNT_SCRYPT_HASH`, un hash ya calculado en ese formato); sin ninguna de las dos no se siembran usuarios.
 - `GET /api/v1/consent/:pin` y `GET /api/v1/internal/consent/:ie/:pin` solo aceptan el encabezado `x-service-token` con `CONSENT_SERVICE_TOKEN`; `GET /api/v1/internal/replica/export` solo acepta `REPLICA_SERVICE_TOKEN`. Cada token abre únicamente su endpoint.
 - `POST /api/v1/consent/:pin/grant|revoke` exige un JWT de `ADMINISTRADOR`, `ESPECIALISTA_UGEL` o `DIRECTOR_IE`; el director solo gestiona docentes de su IE.
-- En Helm (pendiente de migrar a `CONSENT_SERVICE_TOKEN` y `REPLICA_SERVICE_TOKEN`), `auth.jwtSecret` y `auth.serviceToken` vacíos conservan el secreto existente del clúster o generan uno aleatorio.
+- En Helm, `auth.jwtSecret`, `auth.consentServiceToken` y `auth.replicaServiceToken` vacíos conservan el secreto existente del clúster o generan uno aleatorio.
 
 ### Entorno Kubernetes Local (k3d + Terraform + Helm)
 - **Terraform** (`deploy/terraform/`): Gestiona el ciclo de vida del clúster k3d, namespaces y ConfigMaps (`terraform apply` exit 0).
