@@ -83,7 +83,8 @@ export interface OperationalAlertV1 {
 }
 
 export const SCHEMA_VERSION = 1 as const;
-export { readOperationalActor } from "./operational-actor";
+export { readActor, readOperationalActor, type Actor, type OperationalActor, type Role } from "./operational-actor";
+export { authorize, type AuthorizationResult, type Resource } from "./rbac";
 
 /** Header carrying a dedicated service token on internal service-to-service HTTP calls. */
 export const SERVICE_TOKEN_HEADER = "x-service-token";
