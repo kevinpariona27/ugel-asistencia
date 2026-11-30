@@ -5,6 +5,8 @@ import {
   EXCHANGE_EVENTS,
   QUEUE_ENGINE_MASTER,
   ROUTING_MASTER,
+  readRequiredSecret,
+  SERVICE_TOKEN_HEADER,
   type MasterDataChangedV1,
 } from "@ugel/contracts";
 import { getPool } from "./db";
@@ -103,7 +105,9 @@ export class ReplicaService implements OnModuleInit, OnModuleDestroy {
    */
   async syncFromDirectory(): Promise<void> {
     const directoryUrl = process.env.DIRECTORY_URL ?? "http://institution-directory:3003";
-    const res = await fetch(`${directoryUrl}/api/v1/internal/replica/export`);
+    const res = await fetch(`${directoryUrl}/api/v1/internal/replica/export`, {
+      headers: { [SERVICE_TOKEN_HEADER]: readRequiredSecret("SERVICE_TOKEN") },
+    });
     if (!res.ok) {
       throw new Error(`Directory respondió status ${res.status}`);
     }

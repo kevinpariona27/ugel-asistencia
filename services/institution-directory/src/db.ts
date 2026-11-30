@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { hashPassword } from "./password";
 
 /** BD propia de directory (ADR-003). */
 let pool: Pool | undefined;
@@ -231,18 +232,35 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     ON CONFLICT (serial) DO NOTHING;
   `);
 
-  // 8. Seed de Usuarios para RBAC (Esc-04)
-  // Password dev: 'ugel2026' -> SHA-256: 'a1b2c3d4...'
-  await p.query(`
-    INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES
-      ('admin@ugel.gob.pe', 'sha256:ugel2026', 'Admin Sistema', 'ADMINISTRADOR', NULL),
-      ('especialista@ugel.gob.pe', 'sha256:ugel2026', 'Especialista UGEL', 'ESPECIALISTA_UGEL', NULL),
-      ('director.ie001@ugel.gob.pe', 'sha256:ugel2026', 'Director IE 001', 'DIRECTOR_IE', 'IE-001'),
-      ('director.ie002@ugel.gob.pe', 'sha256:ugel2026', 'Director IE 002', 'DIRECTOR_IE', 'IE-002'),
-      ('docente.d001@ugel.gob.pe', 'sha256:ugel2026', 'Docente 01', 'DOCENTE', 'IE-001')
-    ON CONFLICT (email) DO UPDATE
-      SET rol = EXCLUDED.rol, ie_scope = EXCLUDED.ie_scope;
-  `);
+  // 8. Seed de Usuarios sintéticos para RBAC (Esc-04)
+  // La contraseña sale de SEED_USER_PASSWORD y se guarda como hash scrypt.
+  // Sin SEED_USER_PASSWORD no se siembran usuarios. Un hash scrypt existente nunca se sobrescribe;
+  // los marcadores heredados ('sha256:...') se reemplazan.
+  const seedPassword = process.env.SEED_USER_PASSWORD;
+  if (seedPassword) {
+    const seedUsers: Array<[string, string, string, string | null]> = [
+      ["admin@ugel.gob.pe", "Admin Sistema", "ADMINISTRADOR", null],
+      ["especialista@ugel.gob.pe", "Especialista UGEL", "ESPECIALISTA_UGEL", null],
+      ["director.ie001@ugel.gob.pe", "Director IE 001", "DIRECTOR_IE", "IE-001"],
+      ["director.ie002@ugel.gob.pe", "Director IE 002", "DIRECTOR_IE", "IE-002"],
+      ["docente.d001@ugel.gob.pe", "Docente 01", "DOCENTE", "IE-001"],
+    ];
+    for (const [email, nombre, rol, ieScope] of seedUsers) {
+      await p.query(
+        `INSERT INTO usuarios (email, password_hash, nombre, rol, ie_scope) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (email) DO UPDATE
+           SET rol = EXCLUDED.rol,
+               ie_scope = EXCLUDED.ie_scope,
+               password_hash = CASE
+                 WHEN usuarios.password_hash LIKE 'scrypt$%' THEN usuarios.password_hash
+                 ELSE EXCLUDED.password_hash
+               END`,
+        [email, hashPassword(seedPassword), nombre, rol, ieScope],
+      );
+    }
+  } else {
+    console.warn("[institution-directory] SEED_USER_PASSWORD no definido: no se siembran usuarios");
+  }
 
   // 9. Seed de Consentimientos (Ley 29733)
   // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.

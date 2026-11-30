@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { readRequiredSecret, SERVICE_TOKEN_HEADER } from "@ugel/contracts";
 
 export interface ConsentCheckResult {
   granted: boolean;
@@ -21,8 +22,11 @@ export class ConsentGateService {
     }
 
     const directoryUrl = process.env.DIRECTORY_URL ?? "http://institution-directory:3003";
+    // Read outside the try: a missing service token is a configuration error, not a reason to fail open.
+    const serviceToken = readRequiredSecret("SERVICE_TOKEN");
     try {
       const res = await fetch(`${directoryUrl}/api/v1/consent/${encodeURIComponent(userPin)}`, {
+        headers: { [SERVICE_TOKEN_HEADER]: serviceToken },
         signal: AbortSignal.timeout(2000),
       });
       if (res.ok) {
@@ -34,6 +38,12 @@ export class ConsentGateService {
           reason: granted ? undefined : "consent_required_or_revoked",
         };
       }
+      if (res.status === 401 || res.status === 403) {
+        // Service token mismatch is a misconfiguration: never fail open. The mark goes to FOR_REVIEW (zero loss).
+        console.error(`[biometric-gateway] directory rechazó el token de servicio (HTTP ${res.status})`);
+        return { granted: false, reason: "consent_service_unauthorized" };
+      }
+      console.warn(`[biometric-gateway] directory respondió HTTP ${res.status} al consultar consentimiento`);
     } catch (err) {
       console.warn(`[biometric-gateway] no se pudo consultar consentimiento para ${userPin}:`, (err as any)?.message);
     }

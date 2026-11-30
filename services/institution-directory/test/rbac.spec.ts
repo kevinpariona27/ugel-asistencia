@@ -4,6 +4,8 @@ import { RbacGuard } from "../src/rbac.guard";
 import { Reflector } from "@nestjs/core";
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 
+process.env.JWT_SECRET = "test-jwt-secret-0123456789abcdef0123456789";
+
 describe("RBAC and Multi-Tenant Security (Esc-04)", () => {
   const authService = new AuthService();
 

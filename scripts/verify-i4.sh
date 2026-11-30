@@ -4,6 +4,16 @@ set -euo pipefail
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
+# Must match the SERVICE_TOKEN given to institution-directory (docker-compose dev default below).
+SERVICE_TOKEN="${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}"
+SEED_USER_PASSWORD="${SEED_USER_PASSWORD:-ugel_dev_2026}"
+
+login_token() {
+  local email="$1"
+  curl --fail --silent -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$email\",\"password\":\"$SEED_USER_PASSWORD\"}" \
+    "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'
+}
 TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-30}"
 E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-5}"
 
@@ -37,10 +47,23 @@ wait_for_http "$ENGINE_URL/health" "Attendance engine"
 # 1. Autenticación y Emisión de Tokens JWT RBAC
 # -----------------------------------------------------------------------------
 echo "--- 1. Autenticación JWT y Roles RBAC ---"
-token_dir_001="$(curl -s -H 'Content-Type: application/json' -d '{"email":"director.ie001@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-token_dir_002="$(curl -s -H 'Content-Type: application/json' -d '{"email":"director.ie002@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-token_especialista="$(curl -s -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+token_dir_001="$(login_token director.ie001@ugel.gob.pe)"
+token_dir_002="$(login_token director.ie002@ugel.gob.pe)"
+token_especialista="$(login_token especialista@ugel.gob.pe)"
 echo "OK: Tokens emitidos correctamente para Director IE-001, Director IE-002 y Especialista UGEL"
+
+# El login rechaza contraseñas incorrectas y ausentes (C1)
+status_bad_pwd="$(curl -s -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe","password":"incorrecta"}' "$DIRECTORY_URL/api/v1/auth/login")"
+status_no_pwd="$(curl -s -o /dev/null -w "%{http_code}" -H 'Content-Type: application/json' -d '{"email":"especialista@ugel.gob.pe"}' "$DIRECTORY_URL/api/v1/auth/login")"
+[ "$status_bad_pwd" -eq 401 ] && [ "$status_no_pwd" -eq 401 ] || { echo "ERROR: login aceptó credenciales inválidas ($status_bad_pwd / $status_no_pwd)"; exit 1; }
+echo "OK: Login rechaza contraseña incorrecta y ausente (HTTP 401)"
+
+# Endpoints internos y de consentimiento exigen credenciales (C3/C4)
+status_export="$(curl -s -o /dev/null -w "%{http_code}" "$DIRECTORY_URL/api/v1/internal/replica/export")"
+status_consent_get="$(curl -s -o /dev/null -w "%{http_code}" "$DIRECTORY_URL/api/v1/consent/D-001")"
+status_consent_post="$(curl -s -o /dev/null -w "%{http_code}" -X POST "$DIRECTORY_URL/api/v1/consent/D-001/grant")"
+[ "$status_export" -eq 401 ] && [ "$status_consent_get" -eq 401 ] && [ "$status_consent_post" -eq 401 ] || { echo "ERROR: endpoint sin credenciales respondió ($status_export / $status_consent_get / $status_consent_post)"; exit 1; }
+echo "OK: Exportación interna y consentimiento rechazan llamadas sin credenciales (HTTP 401)"
 
 # -----------------------------------------------------------------------------
 # 2. Control Multi-Tenant estricto de IE (Esc-04)
@@ -83,16 +106,16 @@ echo "OK: Intento no autorizado registrado de forma inmutable en tabla de audito
 # -----------------------------------------------------------------------------
 echo "--- 3. Gate de Consentimiento Ley 29733 ---"
 # Asegurar estado base: D-001 otorgado, D-020 revocado
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-001/grant" >/dev/null
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
+curl -s -X POST -H "Authorization: Bearer $token_especialista" "$DIRECTORY_URL/api/v1/consent/D-001/grant" >/dev/null
+curl -s -X POST -H "Authorization: Bearer $token_especialista" "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
 sleep 1.2
 
 # D-001 tiene consentimiento otorgado
-consent_d1="$(curl -s "$DIRECTORY_URL/api/v1/consent/D-001")"
+consent_d1="$(curl -s -H "x-service-token: $SERVICE_TOKEN" "$DIRECTORY_URL/api/v1/consent/D-001")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is True, f"D-001 fallo: {d}"' "$consent_d1"
 
 # D-020 tiene consentimiento revocado
-consent_d20="$(curl -s "$DIRECTORY_URL/api/v1/consent/D-020")"
+consent_d20="$(curl -s -H "x-service-token: $SERVICE_TOKEN" "$DIRECTORY_URL/api/v1/consent/D-020")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["otorgado"] is False, f"D-020 fallo: {d}"' "$consent_d20"
 echo "OK: Estado de consentimiento consultable: D-001 (OTORGADO), D-020 (REVOCADO)"
 
@@ -119,7 +142,7 @@ assert d.get("forReview") == 1, f"D-020 sin consentimiento debió pasar a FOR_RE
 echo "OK: Marcación de docente sin consentimiento clasificada a FOR_REVIEW (cero pérdida, Ley 29733)"
 
 # Otorgar consentimiento a D-020 y reenviar nueva marcación
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/grant" >/dev/null
+curl -s -X POST -H "Authorization: Bearer $token_especialista" "$DIRECTORY_URL/api/v1/consent/D-020/grant" >/dev/null
 sleep 1.2
 ts_now2="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 batch_with_consent="$(cat <<EOF
@@ -137,7 +160,7 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d.get("accepted")
 echo "OK: Marcación aceptada inmediatamente tras otorgamiento de consentimiento"
 
 # Re-revocar consentimiento de D-020 para mantener invariante
-curl -s -X POST "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
+curl -s -X POST -H "Authorization: Bearer $token_especialista" "$DIRECTORY_URL/api/v1/consent/D-020/revoke" >/dev/null
 sleep 1.2
 
 # -----------------------------------------------------------------------------

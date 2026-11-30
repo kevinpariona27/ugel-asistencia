@@ -1,6 +1,8 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHmac } from "crypto";
-import { getPool, type Usuario, type AuditoriaAcceso } from "./db";
+import { readRequiredSecret } from "@ugel/contracts";
+import { getPool, type Usuario } from "./db";
+import { safeEqual, verifyPassword } from "./password";
 
 export interface TokenPayload {
   sub: number;
@@ -11,7 +13,27 @@ export interface TokenPayload {
   exp: number;
 }
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "ugel_dev_secret_key_2026_jwt";
+/** Access token lifetime: one working day. */
+export const TOKEN_TTL_SECONDS = 8 * 3600;
+
+const INVALID_CREDENTIALS = "Credenciales no válidas";
+
+/** JWT_SECRET is read on every use so a missing secret fails loudly instead of using a default. */
+function jwtSecret(): string {
+  return readRequiredSecret("JWT_SECRET");
+}
+
+function sign(input: string): string {
+  return createHmac("sha256", jwtSecret()).update(input).digest("base64url");
+}
+
+function decodeSegment(segment: string): any {
+  try {
+    return JSON.parse(Buffer.from(segment, "base64url").toString("utf8"));
+  } catch {
+    throw new UnauthorizedException("Formato de token no válido");
+  }
+}
 
 @Injectable()
 export class AuthService {
@@ -26,17 +48,14 @@ export class AuthService {
       nombre: user.nombre,
       rol: user.rol,
       ieScope: user.ie_scope,
-      exp: Math.floor(Date.now() / 1000) + 86400 * 7, // 7 días
+      exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
     };
     const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const signature = createHmac("sha256", JWT_SECRET)
-      .update(`${header}.${body}`)
-      .digest("base64url");
-    return `${header}.${body}.${signature}`;
+    return `${header}.${body}.${sign(`${header}.${body}`)}`;
   }
 
   /**
-   * Valida la firma del token y su vigencia temporal.
+   * Valida algoritmo, firma (en tiempo constante) y vigencia temporal del token.
    */
   verifyToken(token: string): TokenPayload {
     const parts = token.split(".");
@@ -44,36 +63,49 @@ export class AuthService {
       throw new UnauthorizedException("Formato de token no válido");
     }
     const [header, body, signature] = parts;
-    const expectedSig = createHmac("sha256", JWT_SECRET)
-      .update(`${header}.${body}`)
-      .digest("base64url");
 
-    if (signature !== expectedSig) {
+    const decodedHeader = decodeSegment(header);
+    if (decodedHeader?.alg !== "HS256") {
+      throw new UnauthorizedException("Algoritmo de token no permitido");
+    }
+
+    if (!safeEqual(signature, sign(`${header}.${body}`))) {
       throw new UnauthorizedException("Firma de token no válida");
     }
 
-    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as TokenPayload;
-    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
+    const payload = decodeSegment(body) as TokenPayload;
+    if (typeof payload?.exp !== "number" || payload.exp < Math.floor(Date.now() / 1000)) {
       throw new UnauthorizedException("Token expirado");
     }
     return payload;
   }
 
   /**
-   * Autenticación contra usuarios preconfigurados.
+   * Autentica verificando la contraseña contra el hash scrypt almacenado.
+   * Email desconocido y contraseña incorrecta devuelven el mismo error.
    */
-  async login(email: string, passwordHashOrPlain: string): Promise<{ token: string; user: Usuario }> {
-    const pool = getPool();
-    const res = await pool.query(
+  async login(email: unknown, password: unknown): Promise<{ token: string; user: Usuario }> {
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    const res = await getPool().query(
       `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE email = $1`,
       [email],
     );
+    const row = res.rows[0];
 
-    if (res.rows.length === 0) {
-      throw new UnauthorizedException("Credenciales no válidas");
+    if (!row || !verifyPassword(password, String(row.password_hash ?? ""))) {
+      await this.recordAudit({
+        userEmail: email,
+        action: "POST",
+        resource: "/api/v1/auth/login",
+        granted: false,
+        reason: "invalid_credentials",
+      });
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    const row = res.rows[0];
     const user: Usuario = {
       id: row.id,
       email: row.email,
@@ -82,8 +114,7 @@ export class AuthService {
       ie_scope: row.ie_scope,
     };
 
-    const token = this.createToken(user);
-    return { token, user };
+    return { token: this.createToken(user), user };
   }
 
   /**
