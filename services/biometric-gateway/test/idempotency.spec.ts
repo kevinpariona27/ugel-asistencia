@@ -4,6 +4,7 @@ import type { AttendanceEventV1 } from "@ugel/contracts";
 import { ConsentGateService } from "../src/consent-gate.service";
 import { IngestController } from "../src/ingest.controller";
 import { PublisherService } from "../src/publisher.service";
+import { DeviceRegistryService } from "../src/device-registry.service";
 
 class MemoryIngestionStore implements IngestionStore {
   records = new Map<string, {
@@ -76,11 +77,18 @@ describe("IdempotencyService (I-2)", () => {
   it("conserva y publica para revisión una marca si no se puede consultar el consentimiento", async () => {
     vi.stubEnv("CONSENT_SERVICE_TOKEN", "a".repeat(43));
     const lookup = vi.fn().mockRejectedValue(new Error("synthetic directory outage"));
-    vi.stubGlobal("fetch", lookup);
+    // The device catalog export is served separately so the consent lookup count stays exact.
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => url.includes("/devices/export")
+      ? Promise.resolve(new Response(JSON.stringify([{ serial: "SIM-0001", ieCodigo: "IE-001", estado: "OPERATIVO" }])))
+      : lookup(url, init));
     try {
+      // SIM-0001 is registered in the catalog for IE-001.
+      const registry = new DeviceRegistryService();
+      vi.stubEnv("DEVICE_SERVICE_TOKEN", "d".repeat(43));
+      await registry.refresh();
       const publisher = new PublisherService();
       const publish = vi.spyOn(publisher, "publishAttendance").mockResolvedValue(undefined);
-      const controller = new IngestController(publisher, service, new ConsentGateService());
+      const controller = new IngestController(publisher, service, new ConsentGateService(), registry);
       const timestamp = new Date().toISOString();
 
       expect(await controller.simulate({

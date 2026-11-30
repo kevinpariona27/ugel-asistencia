@@ -231,14 +231,26 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     ON CONFLICT (codigo) DO NOTHING;
   `);
 
-  // 7. Seed de Dispositivos (1 por IE)
+  // 7. Seed de Dispositivos: catalogo sintetico SIM-0001..SIM-0093, un dispositivo por IE-001..IE-093 (SR-3).
+  // IE-006..IE-093 son II.EE. sinteticas que el simulador usa; IE-001..IE-005 ya se sembraron arriba.
   await p.query(`
-    INSERT INTO dispositivos (serial, ie_codigo, modelo, firmware, estado) VALUES
-      ('SIM-0001', 'IE-001', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0002', 'IE-002', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0003', 'IE-003', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0004', 'IE-004', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0005', 'IE-005', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO')
+    INSERT INTO ii_ee (codigo, nombre, nivel, modalidad, unidad_costeo)
+    SELECT 'IE-' || lpad(n::text, 3, '0'),
+           'IE Sintetica ' || lpad(n::text, 3, '0'),
+           CASE WHEN n % 2 = 1 THEN 'PRIMARIA' ELSE 'SECUNDARIA' END,
+           'EBR',
+           'UGEL-HUAMANGA'
+    FROM generate_series(6, 93) AS n
+    ON CONFLICT DO NOTHING;
+  `);
+  await p.query(`
+    INSERT INTO dispositivos (serial, ie_codigo, modelo, firmware, estado)
+    SELECT 'SIM-' || lpad(n::text, 4, '0'),
+           'IE-' || lpad(n::text, 3, '0'),
+           'MB560-VL',
+           'v1.0.0-synthetic',
+           'OPERATIVO'
+    FROM generate_series(1, 93) AS n
     ON CONFLICT (serial) DO NOTHING;
   `);
 

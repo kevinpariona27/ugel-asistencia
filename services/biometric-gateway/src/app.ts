@@ -6,6 +6,7 @@ import { IngestController } from "./ingest.controller";
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService, INGESTION_STORE } from "./idempotency.service";
 import { ConsentGateService } from "./consent-gate.service";
+import { DeviceRegistryService } from "./device-registry.service";
 import { PgIngestionStore, ensureSchema } from "./db";
 
 @Controller()
@@ -26,6 +27,7 @@ class HealthController {
     },
     IdempotencyService,
     ConsentGateService,
+    DeviceRegistryService,
   ],
 })
 export class AppModule {}
@@ -33,6 +35,7 @@ export class AppModule {}
 async function bootstrap() {
   // Fail fast: the consent gate needs its dedicated token to query institution-directory.
   readRequiredSecret("CONSENT_SERVICE_TOKEN");
+  readRequiredSecret("DEVICE_SERVICE_TOKEN");
   await ensureSchema();
   const app = await NestFactory.create(AppModule);
   app.enableCors();

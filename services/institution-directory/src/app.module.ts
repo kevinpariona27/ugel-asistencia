@@ -15,7 +15,7 @@ import { getPool, type Ie, type Docente } from "./db";
 import { AuthService } from "./auth.service";
 import { MasterPublisherService } from "./publisher.service";
 import { RbacGuard, Roles, RequireIeScope } from "./rbac.guard";
-import { ConsentServiceTokenGuard, ReplicaServiceTokenGuard } from "./service-token.guard";
+import { ConsentServiceTokenGuard, DeviceServiceTokenGuard, ReplicaServiceTokenGuard } from "./service-token.guard";
 import { ConsentController, ConsentLookupController } from "./consent.controller";
 import { InternalSyncController } from "./internal-sync.controller";
 import { randomUUID } from "crypto";
@@ -112,7 +112,7 @@ class HealthController {
     InternalSyncController,
     HealthController,
   ],
-  providers: [AuthService, MasterPublisherService, RbacGuard, ConsentServiceTokenGuard, ReplicaServiceTokenGuard, Reflector],
+  providers: [AuthService, MasterPublisherService, RbacGuard, ConsentServiceTokenGuard, ReplicaServiceTokenGuard, DeviceServiceTokenGuard, Reflector],
   exports: [AuthService, MasterPublisherService],
 })
 export class AppModule {}

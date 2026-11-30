@@ -3,7 +3,7 @@ import { readRequiredSecret, SERVICE_TOKEN_HEADER } from "@ugel/contracts";
 import { safeEqual } from "./password";
 
 /** Environment variable holding the credential for a single internal caller. */
-export type ServiceTokenName = "CONSENT_SERVICE_TOKEN" | "REPLICA_SERVICE_TOKEN";
+export type ServiceTokenName = "CONSENT_SERVICE_TOKEN" | "REPLICA_SERVICE_TOKEN" | "DEVICE_SERVICE_TOKEN";
 
 function checkServiceToken(context: ExecutionContext, name: ServiceTokenName): true {
   const request = context.switchToHttp().getRequest();
@@ -34,5 +34,16 @@ export class ConsentServiceTokenGuard implements CanActivate {
 export class ReplicaServiceTokenGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     return checkServiceToken(context, "REPLICA_SERVICE_TOKEN");
+  }
+}
+
+/**
+ * Authenticates the gateway's device catalog export with DEVICE_SERVICE_TOKEN only.
+ * User JWTs, the consent token and the replica token are not accepted here.
+ */
+@Injectable()
+export class DeviceServiceTokenGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    return checkServiceToken(context, "DEVICE_SERVICE_TOKEN");
   }
 }

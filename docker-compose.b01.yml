@@ -50,6 +50,7 @@ services:
       DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/gateway
       DIRECTORY_URL: http://institution-directory:3003
       CONSENT_SERVICE_TOKEN: ${B01_CONSENT_SERVICE_TOKEN:-}
+      DEVICE_SERVICE_TOKEN: ${B01_DEVICE_SERVICE_TOKEN:-}
     ports: !override
       - "127.0.0.1:${PORT_GATEWAY:-3001}:3001"
 
@@ -75,6 +76,7 @@ services:
       ENABLE_SYNTHETIC_CONSENT_SEED: "true"
       REPLICA_SERVICE_TOKEN: ${B01_REPLICA_SERVICE_TOKEN:-}
       CONSENT_SERVICE_TOKEN: ${B01_CONSENT_SERVICE_TOKEN:-}
+      DEVICE_SERVICE_TOKEN: ${B01_DEVICE_SERVICE_TOKEN:-}
     ports: !override
       - "127.0.0.1:${PORT_DIRECTORY:-3003}:3003"
 

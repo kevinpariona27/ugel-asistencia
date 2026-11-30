@@ -9,6 +9,7 @@ async function bootstrap() {
   readRequiredSecret("JWT_SECRET");
   readRequiredSecret("CONSENT_SERVICE_TOKEN");
   readRequiredSecret("REPLICA_SERVICE_TOKEN");
+  readRequiredSecret("DEVICE_SERVICE_TOKEN");
 
   await ensureSchema();
   const app = await NestFactory.create(AppModule);

@@ -50,6 +50,7 @@ auth:
   consentServiceToken: ""
   replicaServiceToken: ""
   alertsServiceToken: ""
+  deviceServiceToken: ""
 
 # Microservicios del dominio
 services:

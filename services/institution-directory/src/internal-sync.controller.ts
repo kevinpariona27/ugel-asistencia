@@ -1,12 +1,23 @@
 import { Controller, Get, Header, UseGuards } from "@nestjs/common";
 import { getPool } from "./db";
-import { ReplicaServiceTokenGuard } from "./service-token.guard";
+import { DeviceServiceTokenGuard, ReplicaServiceTokenGuard } from "./service-token.guard";
 
 /** Internal replica export for the attendance engine: only with REPLICA_SERVICE_TOKEN. */
 @Controller("api/v1/internal")
-@UseGuards(ReplicaServiceTokenGuard)
 export class InternalSyncController {
+  /** Device catalog for the biometric gateway (SR-3): only with DEVICE_SERVICE_TOKEN. */
+  @Get("devices/export")
+  @UseGuards(DeviceServiceTokenGuard)
+  @Header("Cache-Control", "no-store")
+  async exportDevices() {
+    const { rows } = await getPool().query(
+      `SELECT serial, ie_codigo AS "ieCodigo", estado FROM dispositivos ORDER BY serial`,
+    );
+    return rows;
+  }
+
   @Get("replica/export")
+  @UseGuards(ReplicaServiceTokenGuard)
   @Header("Cache-Control", "no-store")
   async exportMasterData() {
     const pool = getPool();

@@ -2,6 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Headers, Inject, Post, Unaut
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService } from "./idempotency.service";
 import { ConsentGateService } from "./consent-gate.service";
+import { DeviceRegistryService } from "./device-registry.service";
 import { quarantineRaw, getQuarantined } from "./db";
 import type { SimulateBatchDto, IngestSummary } from "./events";
 import { authorize, type AttendanceEventV1 } from "@ugel/contracts";
@@ -12,6 +13,7 @@ export class IngestController {
     @Inject(PublisherService) private readonly publisher: PublisherService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(ConsentGateService) private readonly consentGate: ConsentGateService,
+    @Inject(DeviceRegistryService) private readonly deviceRegistry: DeviceRegistryService,
   ) {}
 
   /**
@@ -34,6 +36,28 @@ export class IngestController {
       };
     }
 
+    // SR-3: the catalog decides which IE a device belongs to; the batch never does.
+    const catalogIe = await this.deviceRegistry.resolve(batch.deviceSerial);
+    const serial = typeof batch.deviceSerial === "string" ? batch.deviceSerial : undefined;
+    const quarantineReason =
+      catalogIe === undefined ? "unregistered_device"
+      : batch.ieId !== undefined && batch.ieId !== null && batch.ieId !== catalogIe ? "device_ie_mismatch"
+      : undefined;
+    if (quarantineReason) {
+      const qId = await quarantineRaw(JSON.stringify(batch), quarantineReason, serial);
+      return {
+        accepted: 0,
+        duplicatesInWindow: 0,
+        duplicatesOutsideWindow: 0,
+        forReview: 0,
+        quarantined: batch.marks.length,
+        rejected: 0,
+        total: batch.marks.length,
+        note: `lote en cuarentena (${quarantineReason}) con id ${qId} (pérdida cero)`,
+      };
+    }
+    const ieId: string = catalogIe!;
+
     const acceptedEvents: AttendanceEventV1[] = [];
     const forReviewEvents: AttendanceEventV1[] = [];
     let duplicatesInWindow = 0;
@@ -43,7 +67,7 @@ export class IngestController {
     for (const mark of batch.marks) {
       if (!mark.userPin || !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())) {
         await quarantineRaw(
-          JSON.stringify({ batchSerial: batch.deviceSerial, ieId: batch.ieId, mark }),
+          JSON.stringify({ batchSerial: batch.deviceSerial, ieId, mark }),
           "invalid_mark_schema",
           batch.deviceSerial,
         );
@@ -51,11 +75,11 @@ export class IngestController {
         continue;
       }
 
-      const consent = await this.consentGate.checkConsent(batch.ieId, mark.userPin);
+      const consent = await this.consentGate.checkConsent(ieId, mark.userPin);
 
       const res = await this.idempotency.processMark({
         deviceSerial: batch.deviceSerial,
-        ieId: batch.ieId,
+        ieId,
         userPin: mark.userPin,
         type: mark.type,
         deviceTimestamp: mark.deviceTimestamp,

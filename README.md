@@ -115,6 +115,8 @@ Para I-3, I-5, I-9 y el guion de demo, configure `REPORTING_TOKEN` con el token 
 
 En Compose configure el mismo `REPLICA_SERVICE_TOKEN` en directorio y motor mediante un secreto aleatorio dedicado (al menos 32 caracteres; p. ej. 32 bytes en base64url sin relleno), enviado en el encabezado `x-service-token`. No use el secreto JWT ni guarde el valor en Git. Sin ese secreto no hay sincronización; una respuesta de redirección también se rechaza. Mantenga el tráfico de réplica en una red privada o protegida por TLS. Para I-4, solo en un entorno aislado con datos sintéticos, habilite `ENABLE_TEST_HOOKS=true` en el motor y suministre esa bandera y `SYNTHETIC_DEMO_PASSWORD` al guion. Sin `ENABLE_TEST_HOOKS=true`, `POST /api/v1/replica/force-stale` responde 404. Ningún servicio arranca sin `RABBITMQ_URL` ni `DATABASE_URL`, y el chart de Helm genera las contraseñas de Postgres y RabbitMQ y el `ALERTS_SERVICE_TOKEN` en el Secret. Mantenga la simulación deshabilitada fuera de esa prueba.
 
+El receptor consulta el catálogo de dispositivos del directorio con un `DEVICE_SERVICE_TOKEN` dedicado (distinto de los demás, mismo formato y encabezado `x-service-token`); un serial no registrado o una IE distinta a la del catálogo envía el lote a cuarentena sin aceptarlo (SR-3), y sin una copia cargada del catálogo todo serial se trata como desconocido.
+
 El receptor y el directorio requieren `CONSENT_SERVICE_TOKEN` para consultar el estado de procesamiento. Use un secreto aleatorio distinto (al menos 32 caracteres; p. ej. 32 bytes en base64url sin relleno), solo en la red interna o protegida por TLS. El receptor preserva para revisión las marcas cuya autorización no logra verificar. El alta de personal no autoriza automáticamente el procesamiento. Solo en una base aislada de prueba se pueden inicializar los fixtures con `ENABLE_SYNTHETIC_CONSENT_SEED=true` y un hash de cuentas sintéticas configurado.
 
 ### Aceptación B01: de la marca al Formato 01
@@ -122,10 +124,10 @@ El receptor y el directorio requieren `CONSENT_SERVICE_TOKEN` para consultar el 
 En un host Linux de desarrollo con **Docker local**, Compose compatible con `!override` y Node 22+, ejecute desde el repositorio. No use un proyecto Compose existente: el verificador registra dos marcas sintéticas y exige que el periodo comience sin datos. El overlay no publica PostgreSQL ni RabbitMQ y limita los cuatro servicios HTTP a `127.0.0.1`.
 
 ```bash
-read -r SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN < <(
-  node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const secret=()=>randomBytes(32).toString("base64url"); const p=secret(),s=randomBytes(16); console.log([p,`scrypt$${s.toString("base64url")}$${scryptSync(p,s,64).toString("base64url")}`,secret(),secret(),secret()].join(" "))'
+read -r SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN B01_DEVICE_SERVICE_TOKEN < <(
+  node -e 'const {randomBytes,scryptSync}=require("node:crypto"); const secret=()=>randomBytes(32).toString("base64url"); const p=secret(),s=randomBytes(16); console.log([p,`scrypt$${s.toString("base64url")}$${scryptSync(p,s,64).toString("base64url")}`,secret(),secret(),secret(),secret()].join(" "))'
 )
-export SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN
+export SYNTHETIC_DEMO_PASSWORD B01_DEMO_ACCOUNT_HASH B01_JWT_SECRET B01_REPLICA_SERVICE_TOKEN B01_CONSENT_SERVICE_TOKEN B01_DEVICE_SERVICE_TOKEN
 export B01_SYNTHETIC=true PORT_GATEWAY=13001 PORT_ENGINE=13002 PORT_DIRECTORY=13003 PORT_REPORTING=13004
 project="ugel-b01-$(node -p 'require("node:crypto").randomBytes(6).toString("hex")')"
 compose_b01() {

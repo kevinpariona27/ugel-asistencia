@@ -17,6 +17,7 @@ const { IngestController } = await import("../src/ingest.controller");
 const { PublisherService } = await import("../src/publisher.service");
 const { IdempotencyService } = await import("../src/idempotency.service");
 const { ConsentGateService } = await import("../src/consent-gate.service");
+const { DeviceRegistryService } = await import("../src/device-registry.service");
 
 @Controller()
 class HealthController {
@@ -32,6 +33,7 @@ class HealthController {
     { provide: PublisherService, useValue: {} },
     { provide: IdempotencyService, useValue: {} },
     { provide: ConsentGateService, useValue: {} },
+    { provide: DeviceRegistryService, useValue: {} },
   ],
 })
 class TestModule {}

@@ -50,6 +50,11 @@ spec:
                 secretKeyRef:
                   name: ugel-app-secrets
                   key: ALERTS_SERVICE_TOKEN
+            - name: DEVICE_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: DEVICE_SERVICE_TOKEN
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
