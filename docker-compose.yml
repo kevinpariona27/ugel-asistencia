@@ -73,6 +73,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
       PORT: 3001
     volumes:
       - .:/workspace
@@ -98,6 +99,7 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/engine
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
       PORT: 3002
     volumes:
       - .:/workspace
@@ -122,6 +124,10 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/directory
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Dev-only defaults: set real values outside local development. The service has no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-ugel_dev_2026}
       PORT: 3003
     volumes:
       - .:/workspace

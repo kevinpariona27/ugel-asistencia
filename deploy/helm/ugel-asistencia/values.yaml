@@ -40,6 +40,13 @@ rabbitmq:
       memory: 128Mi
       cpu: 50m
 
+# Secretos de autenticación (JWT de usuarios y token entre servicios).
+# Vacíos = se conserva el valor existente en el clúster o se genera uno aleatorio (48 caracteres).
+# Para fijarlos, páselos con --set auth.jwtSecret=... o un archivo de valores fuera del repositorio.
+auth:
+  jwtSecret: ""
+  serviceToken: ""
+
 # Microservicios del dominio
 services:
   biometricGateway:

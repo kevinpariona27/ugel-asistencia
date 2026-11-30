@@ -48,6 +48,12 @@ cp .env.example .env
 make up
 ```
 
+**Autenticación.** `institution-directory` exige `JWT_SECRET` y `SERVICE_TOKEN`; `biometric-gateway` y `attendance-engine` exigen `SERVICE_TOKEN`. Ninguno tiene valor por defecto en el código y el servicio no arranca si faltan o tienen menos de 32 caracteres. Los valores de `.env.example` y `docker-compose.yml` son solo para desarrollo.
+- El login verifica la contraseña contra un hash scrypt. Los usuarios sintéticos se siembran con `SEED_USER_PASSWORD`; sin esa variable no se siembran usuarios.
+- `GET /api/v1/consent/:pin` y `/api/v1/internal/*` solo aceptan el encabezado `x-service-token` con el `SERVICE_TOKEN`.
+- `POST /api/v1/consent/:pin/grant|revoke` exige un JWT de `ADMINISTRADOR`, `ESPECIALISTA_UGEL` o `DIRECTOR_IE`; el director solo gestiona docentes de su IE.
+- En Helm, `auth.jwtSecret` y `auth.serviceToken` vacíos conservan el secreto existente del clúster o generan uno aleatorio.
+
 ### Entorno Kubernetes Local (k3d + Terraform + Helm)
 - **Terraform** (`deploy/terraform/`): Gestiona el ciclo de vida del clúster k3d, namespaces y ConfigMaps (`terraform apply` exit 0).
 - **Helm Charts** (`deploy/helm/ugel-asistencia`): Despliegue de los 9 microservicios con límites de recursos ajustados al perfil demo (< 2.5 GiB RAM).

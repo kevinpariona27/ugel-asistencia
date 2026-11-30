@@ -14,6 +14,9 @@ spec:
       app.kubernetes.io/name: {{ $svc.name }}
   template:
     metadata:
+      annotations:
+        # Roll every service together whenever the shared secrets change, so tokens never diverge.
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") $ | sha256sum }}
       labels:
         app.kubernetes.io/name: {{ $svc.name }}
     spec:
@@ -27,6 +30,16 @@ spec:
             - configMapRef:
                 name: ugel-app-config
           env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: JWT_SECRET
+            - name: SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: SERVICE_TOKEN
             - name: PORT
               value: {{ $svc.port | quote }}
           resources:
