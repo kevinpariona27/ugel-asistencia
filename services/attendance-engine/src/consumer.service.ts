@@ -9,6 +9,7 @@ import {
   type AttendanceEventV1,
   type IncidenceRecordedV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool, ensureSchema } from "./db";
 import { consolidateDay } from "./consolidation";
 import { RulesEngine, type JornadaLaboral, type PermisoContext } from "./rules-engine";
@@ -31,7 +32,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     await ensureSchema();
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,

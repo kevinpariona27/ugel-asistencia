@@ -74,6 +74,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3001
     volumes:
       - .:/workspace
@@ -102,7 +103,8 @@ services:
       # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
       JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-dev_only_replica_token_change_me_0123456789}
-      ENABLE_REPLICA_TEST_HOOK: ${ENABLE_REPLICA_TEST_HOOK:-false}
+      # Solo para verificación local (scripts/verify-i4.sh): habilita POST /replica/force-stale. Nunca en producción.
+      ENABLE_TEST_HOOKS: ${ENABLE_TEST_HOOKS:-false}
       PORT: 3002
     volumes:
       - .:/workspace
@@ -183,6 +185,9 @@ services:
     environment:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Valor solo para desarrollo local; en otros entornos defínalo fuera del repositorio.
+      ALERTS_SERVICE_TOKEN: ${ALERTS_SERVICE_TOKEN:-dev_only_alerts_token_change_me_0123456789}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3005
     volumes:
       - .:/workspace
@@ -202,6 +207,8 @@ services:
     image: python:3.12-slim
     working_dir: /app
     command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn main:app --host 0.0.0.0 --port 8000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
     volumes:
       - ./services/normative-rag-assistant:/app
     ports:

@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { readRequiredUrl } from "@ugel/contracts";
 import { hashPassword, isCurrentPasswordHash } from "./password";
 
 /** BD propia de directory (ADR-003). */
@@ -10,7 +11,7 @@ export interface Queryable {
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }
@@ -156,6 +157,15 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
       created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+
+  // Failed-login attempts used by the account lockout (SR-2)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS login_intentos (
+      email text NOT NULL,
+      intento_at timestamptz NOT NULL DEFAULT now()
+    );
+  `);
+  await p.query(`CREATE INDEX IF NOT EXISTS idx_login_intentos_email_at ON login_intentos (email, intento_at);`);
 
   // 3. Consentimientos (Ley 29733 / RF-17)
   await p.query(`

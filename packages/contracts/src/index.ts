@@ -93,6 +93,16 @@ export const SERVICE_TOKEN_HEADER = "x-service-token";
 export const MIN_SECRET_LENGTH = 32;
 
 /**
+ * Reads a connection URL (RABBITMQ_URL, DATABASE_URL) and fails when it is missing or empty.
+ * There is intentionally no fallback value: a missing URL must stop the service.
+ */
+export function readRequiredUrl(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set`);
+  return value;
+}
+
+/**
  * Reads a secret from the environment and fails when it is missing or too short.
  * There is intentionally no fallback value: a missing secret must stop the service.
  */

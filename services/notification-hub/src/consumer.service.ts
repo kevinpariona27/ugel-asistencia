@@ -12,6 +12,7 @@ import {
   ROUTING_MASTER,
   type OperationalAlertV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { NotificationService } from "./notification.service";
 
 /** Consumidor de eventos multi-tópico y despachador de alertas operativas (ADR-008, Esc-07). */
@@ -25,7 +26,7 @@ export class NotifConsumer implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   async onModuleInit() {
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,

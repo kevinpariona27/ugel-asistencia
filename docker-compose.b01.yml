@@ -61,7 +61,7 @@ services:
       DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/engine
       DIRECTORY_URL: http://institution-directory:3003
       REPLICA_SERVICE_TOKEN: ${B01_REPLICA_SERVICE_TOKEN:-}
-      ENABLE_REPLICA_TEST_HOOK: ${B01_REPLICA_TEST_HOOK:-false}
+      ENABLE_TEST_HOOKS: ${B01_TEST_HOOKS:-false}
     ports: !override
       - "127.0.0.1:${PORT_ENGINE:-3002}:3002"
 

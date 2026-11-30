@@ -45,6 +45,36 @@ spec:
                 secretKeyRef:
                   name: ugel-app-secrets
                   key: REPLICA_SERVICE_TOKEN
+            - name: ALERTS_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: ALERTS_SERVICE_TOKEN
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: RABBITMQ_USER
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ugel-app-secrets
+                  key: RABBITMQ_PASSWORD
+            # URLs compuestas en el pod: las contraseñas viven solo en el Secret (SR-6).
+            - name: DATABASE_URL
+              value: "postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:{{ $.Values.postgres.port }}/{{ $.Values.postgres.database }}"
+            - name: RABBITMQ_URL
+              value: "amqp://$(RABBITMQ_USER):$(RABBITMQ_PASSWORD)@rabbitmq:{{ $.Values.rabbitmq.amqpPort }}"
             - name: PORT
               value: {{ $svc.port | quote }}
           resources:

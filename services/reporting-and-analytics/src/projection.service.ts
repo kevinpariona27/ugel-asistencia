@@ -9,6 +9,7 @@ import {
   ROUTING_CONSOLIDATED,
   ROUTING_INCIDENCE,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool } from "./db";
 import { CacheService } from "./cache.service";
 
@@ -26,7 +27,7 @@ export class ProjectionService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,

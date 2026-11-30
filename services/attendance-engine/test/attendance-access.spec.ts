@@ -88,9 +88,9 @@ it("applies signed institution scope before reading or writing attendance", asyn
     expect((await request("/replica/sync", staff, {})).status).toBe(201);
     expect(sync).toHaveBeenCalledTimes(1);
 
-    vi.stubEnv("ENABLE_REPLICA_TEST_HOOK", undefined);
+    vi.stubEnv("ENABLE_TEST_HOOKS", undefined);
     expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(404);
-    vi.stubEnv("ENABLE_REPLICA_TEST_HOOK", "true");
+    vi.stubEnv("ENABLE_TEST_HOOKS", "true");
     vi.stubEnv("NODE_ENV", "production");
     expect((await request("/replica/force-stale", staff, { hours: 25 })).status).toBe(404);
     vi.stubEnv("NODE_ENV", "test");

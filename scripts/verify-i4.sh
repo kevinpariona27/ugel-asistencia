@@ -4,8 +4,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
 # Login password of the synthetic accounts: SEED_USER_PASSWORD (or SYNTHETIC_DEMO_PASSWORD in the B01 environment).
 SEED_USER_PASSWORD="${SEED_USER_PASSWORD:-${SYNTHETIC_DEMO_PASSWORD:-}}"
 : "${SEED_USER_PASSWORD:?Configure SEED_USER_PASSWORD (the synthetic account password) before running I-4.}"
-if [[ "${ENABLE_REPLICA_TEST_HOOK:-}" != true ]]; then
-  echo "ERROR: I-4 requires ENABLE_REPLICA_TEST_HOOK=true in an isolated synthetic environment." >&2
+if [[ "${ENABLE_TEST_HOOKS:-}" != true ]]; then
+  echo "ERROR: I-4 requires ENABLE_TEST_HOOKS=true in an isolated synthetic environment." >&2
   exit 1
 fi
 

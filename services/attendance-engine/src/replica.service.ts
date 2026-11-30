@@ -9,6 +9,7 @@ import {
   SERVICE_TOKEN_HEADER,
   type MasterDataChangedV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool } from "./db";
 
 export interface ReplicaStatus {
@@ -35,7 +36,7 @@ export class ReplicaService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Suscripción al bus de eventos de datos maestros (AsyncAPI / ADR-004)
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,

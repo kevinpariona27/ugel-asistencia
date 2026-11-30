@@ -1,11 +1,12 @@
 import { Pool } from "pg";
+import { readRequiredUrl } from "@ugel/contracts";
 
 /** BD propia de reporting (ADR-003). CQRS-lite de lectura y reportes normativos (I-5). */
 let pool: Pool | undefined;
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }

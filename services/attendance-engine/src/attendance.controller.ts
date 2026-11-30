@@ -127,7 +127,8 @@ export class AttendanceController {
   @UseGuards(AttendanceUgelGuard)
   @Header("Cache-Control", "no-store")
   async forceStale(@Body() body: { hours?: number }) {
-    if (process.env.NODE_ENV === "production" || process.env.ENABLE_REPLICA_TEST_HOOK !== "true") {
+    if (process.env.NODE_ENV === "production" ||
+      (process.env.ENABLE_TEST_HOOKS !== "true")) {
       throw new NotFoundException();
     }
     const hours = body?.hours ?? 25;
