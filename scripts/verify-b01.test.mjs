@@ -38,6 +38,8 @@ async function fixture(t, { dirty = false, wrongIeAccepted = false, redirectLogi
     if (path === "/api/v1/ingest/simulate") {
       const batch = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString());
       records.push(batch);
+      // Like the real gateway: the serial must be registered (SIM-nnnn -> IE-nnn) and match the batch IE.
+      if (batch.deviceSerial !== `SIM-0${batch.ieId.slice(3)}`) return reply(201, { accepted: 0, forReview: 0, quarantined: 1, total: 1 });
       const accepted = batch.ieId === "IE-001" || wrongIeAccepted;
       return reply(201, { accepted: Number(accepted), forReview: Number(!accepted), total: 1 });
     }
@@ -74,6 +76,7 @@ test("observes a scoped mark from login to report without printing secrets", asy
   assert.match(stdout, /B01: PASS/);
   assert.doesNotMatch(stdout + stderr, /private|D-001/);
   assert.deepEqual(records.map(({ ieId, marks }) => [ieId, marks[0].userPin]), [["IE-001", "D-001"], ["IE-002", "D-001"]]);
+  assert.deepEqual(records.map(({ deviceSerial }) => deviceSerial), ["SIM-0001", "SIM-0002"]);
 });
 
 test("refuses to submit a mark without explicit synthetic opt-in", async (t) => {

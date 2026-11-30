@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
@@ -12,7 +14,11 @@ dashboard_url="$REPORTING_URL/api/v1/dashboards/ugel"
 fetch_with_deadline() {
   local url="$1" deadline="$2" remaining=$((deadline - SECONDS))
   (( remaining > 0 )) || return 28
-  curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  if [[ "${3:-}" == "authenticated" ]]; then
+    report_curl --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  else
+    curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  fi
 }
 
 wait_for_http() {
@@ -35,7 +41,7 @@ wait_for_http "$GATEWAY_URL/health" "Biometric gateway"
 wait_for_http "$DIRECTORY_URL/health" "Institution directory"
 wait_for_http "$REPORTING_URL/health" "Reporting API"
 
-before="$(curl --fail --silent --show-error --max-time "$TIMEOUT_SECONDS" "$dashboard_url")"
+before="$(report_curl --max-time "$TIMEOUT_SECONDS" "$dashboard_url")"
 read -r target_ie verification_day user_pin <<< "$(BEFORE="$before" python3 - <<'PY'
 import datetime as dt
 import json
@@ -64,9 +70,9 @@ else:
 PY
 )"
 
-timestamp="${verification_day}T12:00:00Z"
-verification_id="$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
-device_serial="VERIFY-${verification_id}"
+# Registered serial of the target IE (SIM-nnnn belongs to IE-nnn); the unique part is the timestamp.
+timestamp="$(fresh_timestamp "$verification_day" "12:00:00")"
+device_serial="$(device_serial_for_ie "$target_ie")"
 payload="$(printf '{"deviceSerial":"%s","ieId":"%s","marks":[{"userPin":"%s","type":"IN","deviceTimestamp":"%s"}]}' "$device_serial" "$target_ie" "$user_pin" "$timestamp")"
 started_ms="$(date +%s%3N)"
 if ! response="$(curl --fail --silent --show-error --connect-timeout "$E2E_TIMEOUT_SECONDS" --max-time "$E2E_TIMEOUT_SECONDS" \
@@ -81,7 +87,7 @@ echo "OK: gateway accepted one synthetic attendance mark for $target_ie"
 
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if dashboard="$(fetch_with_deadline "$dashboard_url" "$deadline")" && BEFORE="$before" DASHBOARD="$dashboard" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
+  if dashboard="$(fetch_with_deadline "$dashboard_url" "$deadline" authenticated)" && BEFORE="$before" DASHBOARD="$dashboard" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
 import json
 import os
 

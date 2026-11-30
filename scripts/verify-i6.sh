@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/auth.sh"
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
@@ -37,22 +38,23 @@ wait_for_http "$REPORTING_URL/health" "Reporting service"
 # -----------------------------------------------------------------------------
 echo "--- 1. Esc-02: Ráfaga concurrente de 93 dispositivos (objetivo p95 < 1 s) ---"
 python3 - <<'PY'
-import json, time, urllib.request, concurrent.futures, uuid
+import datetime as dt
+import json, os, random, time, urllib.request, concurrent.futures
 
-gateway_url = "http://localhost:3001/api/v1/ingest/simulate"
+gateway_url = os.environ.get("GATEWAY_URL", "http://localhost:3001") + "/api/v1/ingest/simulate"
 devices_count = 93
-run_id = uuid.uuid4().hex[:8]
 latencies = []
 accepted_total = 0
 for_review_total = 0
 errors = 0
 
 def send_device(n):
-    serial = f"SIM-{run_id}-{str(n).zfill(4)}"
+    # Registered device of IE-nnn (SIM-nnnn); uniqueness comes from the timestamp, not the serial.
+    serial = f"SIM-{str(n).zfill(4)}"
     ie_id = f"IE-{str(n).zfill(3)}"
     pin_num = (n - 1) * 4 + 1
     user_pin = f"D-{str(pin_num).zfill(3)}"
-    now = time.strftime("%Y-%m-%dT08:05:00Z", time.gmtime())
+    now = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=random.randint(60, 3000))).strftime("%Y-%m-%dT%H:%M:%S.") + f"{random.randint(0, 999):03d}Z"
     payload = json.dumps({
         "deviceSerial": serial,
         "ieId": ie_id,
@@ -132,13 +134,15 @@ PY
 # -----------------------------------------------------------------------------
 echo "--- 3. Verificación de los 4 Modos de Fallo (ADR-004, Esc-01/09/10) ---"
 
-run_suffix="$((RANDOM % 9000 + 1000))"
+# Registered serial of IE-001; each run uses fresh timestamps so the idempotency key (serial, PIN, timestamp) is new.
+fault_serial="$(device_serial_for_ie IE-001)"
+fault_ts() { python3 -c 'import datetime as dt, random, sys; print((dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=float(sys.argv[1]), seconds=random.randint(0, 3599))).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$1"; }
 
 # Fallo 1: clock_drift (+2 horas futuro -> FOR_REVIEW)
 drift_resp="$(curl -s -H 'Content-Type: application/json' -d '{
-  "deviceSerial": "SIM-DRIFT-'"$run_suffix"'",
+  "deviceSerial": "'"$fault_serial"'",
   "ieId": "IE-001",
-  "marks": [{"userPin": "D-001", "type": "IN", "deviceTimestamp": "2026-11-19T08:00:00Z"}]
+  "marks": [{"userPin": "D-001", "type": "IN", "deviceTimestamp": "'"$(fault_ts 3)"'"}]
 }' "$GATEWAY_URL/api/v1/ingest/simulate")"
 
 python3 -c '
@@ -150,9 +154,9 @@ print("OK: Modo fallo 1 (clock_drift futuro) clasificado a FOR_REVIEW sin pérdi
 
 # Fallo 2: stale_batch (>72h atrasado -> FOR_REVIEW)
 stale_resp="$(curl -s -H 'Content-Type: application/json' -d '{
-  "deviceSerial": "SIM-STALE-'"$run_suffix"'",
+  "deviceSerial": "'"$fault_serial"'",
   "ieId": "IE-001",
-  "marks": [{"userPin": "D-001", "type": "IN", "deviceTimestamp": "2026-11-10T08:00:00Z"}]
+  "marks": [{"userPin": "D-001", "type": "IN", "deviceTimestamp": "'"$(fault_ts -100)"'"}]
 }' "$GATEWAY_URL/api/v1/ingest/simulate")"
 
 python3 -c '
@@ -163,8 +167,8 @@ print("OK: Modo fallo 2 (stale_batch >72h) clasificado a FOR_REVIEW sin descarte
 ' "$stale_resp"
 
 # Fallo 3: duplicates_in_window (retransmisión de clave compuesta idéntica)
-dup_ts="2026-11-17T08:10:00Z"
-dup_payload='{"deviceSerial":"SIM-DUP-'"$run_suffix"'","ieId":"IE-001","marks":[{"userPin":"D-003","type":"IN","deviceTimestamp":"'"$dup_ts"'"}]}'
+dup_ts="$(fault_ts -2)"
+dup_payload='{"deviceSerial":"'"$fault_serial"'","ieId":"IE-001","marks":[{"userPin":"D-003","type":"IN","deviceTimestamp":"'"$dup_ts"'"}]}'
 curl -s -H 'Content-Type: application/json' -d "$dup_payload" "$GATEWAY_URL/api/v1/ingest/simulate" >/dev/null
 dup_res2="$(curl -s -H 'Content-Type: application/json' -d "$dup_payload" "$GATEWAY_URL/api/v1/ingest/simulate")"
 

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
+# The quarantine listing is operational (ADMINISTRADOR only).
+ADMIN_TOKEN="$(admin_token)"
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 DIRECTORY_URL="${DIRECTORY_URL:-http://localhost:${PORT_DIRECTORY:-3003}}"
@@ -11,7 +15,11 @@ dashboard_url="$REPORTING_URL/api/v1/dashboards/ugel"
 fetch_with_deadline() {
   local url="$1" deadline="$2" remaining=$((deadline - SECONDS))
   (( remaining > 0 )) || return 28
-  curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  if [[ "${3:-}" == "authenticated" ]]; then
+    report_curl --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  else
+    curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  fi
 }
 
 wait_for_http() {
@@ -35,7 +43,7 @@ wait_for_http "$GATEWAY_URL/health" "Biometric gateway"
 wait_for_http "$DIRECTORY_URL/health" "Institution directory"
 wait_for_http "$REPORTING_URL/health" "Reporting API"
 
-before="$(curl --fail --silent --show-error --max-time "$TIMEOUT_SECONDS" "$dashboard_url")"
+before="$(report_curl --max-time "$TIMEOUT_SECONDS" "$dashboard_url")"
 read -r target_ie verification_day pin1 pin2 pin3 pin4 <<< "$(BEFORE="$before" python3 - <<'PY'
 import datetime as dt
 import json
@@ -66,9 +74,10 @@ PY
 
 echo "Destino seleccionado dentro de ventana 72h: $target_ie en fecha $verification_day (docentes: $pin1, $pin2, $pin3, $pin4)"
 
-ts1="${verification_day}T07:15:00Z"
-ts2="${verification_day}T07:20:00Z"
-serial="DEV-I2-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:8])')"
+# Registered serial of the target IE; fresh timestamps keep reruns from hitting the idempotency window.
+ts1="$(fresh_timestamp "$verification_day" "07:15:00")"
+ts2="$(fresh_timestamp "$verification_day" "07:20:00")"
+serial="$(device_serial_for_ie "$target_ie")"
 
 echo "--- 1. Esc-10: Ingesta inicial de 2 marcaciones ---"
 batch1="$(cat <<EOF
@@ -91,7 +100,7 @@ echo "OK: Gateway acepto 2 marcaciones iniciales para $target_ie"
 # Espera consolidacion
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if dash="$(fetch_with_deadline "$dashboard_url" "$deadline")" && DASH="$dash" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
+  if dash="$(fetch_with_deadline "$dashboard_url" "$deadline" authenticated)" && DASH="$dash" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
 import json, os
 d = json.loads(os.environ["DASH"])
 day = os.environ["DAY"]
@@ -118,7 +127,7 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accepted"]==0 
 echo "OK: Gateway descarto de forma auditable los 2 duplicados en ventana (retransmission_count)"
 
 sleep 0.5
-dash_after_dup="$(curl --fail --silent "$dashboard_url")"
+dash_after_dup="$(report_curl "$dashboard_url")"
 DASH1="$dash" DASH2="$dash_after_dup" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
 import json, os
 d1 = json.loads(os.environ["DASH1"])
@@ -132,8 +141,8 @@ PY
 echo "OK: Determinismo verificado: presentes se mantiene identico tras reintento duplicado"
 
 echo "--- 3. Esc-09: Reconciliacion tras reconexion (buffer drenado con $pin3, $pin4) ---"
-ts3="${verification_day}T07:25:00Z"
-ts4="${verification_day}T07:30:00Z"
+ts3="$(fresh_timestamp "$verification_day" "07:25:00")"
+ts4="$(fresh_timestamp "$verification_day" "07:30:00")"
 batch2="$(cat <<EOF
 {
   "deviceSerial": "$serial",
@@ -150,7 +159,7 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accepted"]==2'
 
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if dash="$(fetch_with_deadline "$dashboard_url" "$deadline")" && DASH="$dash" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
+  if dash="$(fetch_with_deadline "$dashboard_url" "$deadline" authenticated)" && DASH="$dash" DAY="$verification_day" TARGET_IE="$target_ie" python3 - <<'PY'
 import json, os
 d = json.loads(os.environ["DASH"])
 day = os.environ["DAY"]
@@ -194,7 +203,7 @@ quarantine_resp="$(curl --fail --silent --show-error -H 'content-type: applicati
 echo "Quarantine response: $quarantine_resp"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["quarantined"]==1 and d["accepted"]==0' "$quarantine_resp"
 
-quarantine_list="$(curl --fail --silent --show-error "$GATEWAY_URL/api/v1/ingest/quarantine")"
+quarantine_list="$(auth_curl "$ADMIN_TOKEN" "$GATEWAY_URL/api/v1/ingest/quarantine")"
 python3 -c 'import json,sys; items=json.loads(sys.argv[1]); assert any("TRAMA_CRUDA_NO_RECONOCIDA" in item.get("raw_payload", "") for item in items)' "$quarantine_list"
 echo "OK: Trama no reconocida persistida en cuarentena y accesible via API sin error 500"
 

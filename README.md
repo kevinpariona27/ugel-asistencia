@@ -109,7 +109,7 @@ bash scripts/run-demo.sh
 
 ### Verificaciones de reportes autenticadas
 
-Para I-3, I-5, I-9 y el guion de demo, configure `REPORTING_TOKEN` con el token de una cuenta sintética de Personal UGEL del entorno aislado. No lo guarde en Git ni lo incluya en logs. Los reportes de una IE requieren su director o Personal UGEL; el acceso por checksum y la generación masiva requieren alcance UGEL. Las exportaciones registran el actor de la sesión: ya no utilizan el parámetro `generadoPor`.
+Para I-3, I-5, I-9 y el guion de demo, los scripts inician sesión una vez con la cuenta sintética de Personal UGEL usando `SEED_USER_PASSWORD` (o `SYNTHETIC_DEMO_PASSWORD`); `REPORTING_TOKEN` es opcional y, si se define, se usa en su lugar. No lo guarde en Git ni lo incluya en logs. Los reportes de una IE requieren su director o Personal UGEL; el acceso por checksum y la generación masiva requieren alcance UGEL. Las exportaciones registran el actor de la sesión: ya no utilizan el parámetro `generadoPor`.
 
 ### Sincronización de réplica
 

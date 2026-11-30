@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/auth.sh"
+# Inbox and RAG need UGEL staff; creating alerts (and the engine/gateway operations) needs ADMINISTRADOR.
+STAFF_TOKEN="$(specialist_token)"
+ADMIN_TOKEN="$(admin_token)"
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
@@ -59,7 +63,7 @@ print(f"OK: Trazas E2E verificadas en Tempo (ID de muestra: {trace_id})")
 # 2. Notification Hub: Alertas Operativas, Acuse de Recibo y Canales (S2)
 # -----------------------------------------------------------------------------
 echo "--- 2. Notification Hub: Alertas Operativas y Acuse de Recibo (S2) ---"
-alert_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{
+alert_resp="$(auth_request "$ADMIN_TOKEN" -X POST -H 'Content-Type: application/json' -d '{
   "tipo": "ReplicaStale",
   "severidad": "CRITICAL",
   "origen": "attendance-engine",
@@ -70,7 +74,7 @@ alert_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{
 alert_id="$(python3 -c 'import json, sys; d=json.loads(sys.argv[1]); assert d.get("ok") is True; print(d.get("alertId"))' "$alert_resp")"
 echo "OK: Alerta operativa registrada con ID #$alert_id y publicada en RabbitMQ"
 
-unread_resp="$(curl -s "$NOTIFICATION_URL/api/v1/notifications/unread-count")"
+unread_resp="$(auth_request "$STAFF_TOKEN" "$NOTIFICATION_URL/api/v1/notifications/unread-count")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -79,7 +83,7 @@ assert count >= 1, "Debe registrarse al menos 1 alerta no leida"
 print(f"OK: Contador de alertas no leidas activo ({count} pendientes)")
 ' "$unread_resp"
 
-ack_resp="$(curl -s -X POST "$NOTIFICATION_URL/api/v1/notifications/ack/$alert_id")"
+ack_resp="$(auth_request "$STAFF_TOKEN" -X POST "$NOTIFICATION_URL/api/v1/notifications/ack/$alert_id")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -92,7 +96,7 @@ print(f"OK: Acuse de recibo (ACK) procesado exitosamente para alerta #{sys.argv[
 # 3. Asistente RAG Normativo: PIIGate (Ley 29733) y Privacidad (S3, S5)
 # -----------------------------------------------------------------------------
 echo "--- 3. Asistente RAG: PIIGate y Bloqueo de Datos Personales (HU-12, Ley 29733) ---"
-stats_resp="$(curl -s "$RAG_URL/api/v1/corpus/stats")"
+stats_resp="$(auth_request "$STAFF_TOKEN" "$RAG_URL/api/v1/corpus/stats")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -103,7 +107,7 @@ print(f"OK: Corpus normativo verificado con {total} articulos e indicador de cer
 ' "$stats_resp"
 
 # Intento 1: Consulta con DNI -> Debe ser RECHAZADA por PIIGate
-dni_reject="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"Deseo ver faltas del docente con DNI 40000001 en la IE-001"}' "$RAG_URL/api/v1/ask")"
+dni_reject="$(auth_request "$STAFF_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"Deseo ver faltas del docente con DNI 40000001 en la IE-001"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -116,7 +120,7 @@ print("OK: Intento de consulta con DNI rechazado formalmente por PIIGate (Ley 29
 ' "$dni_reject"
 
 # Intento 2: Consulta con PIN de docente -> Debe ser RECHAZADA
-pin_reject="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"Cuántas tardanzas tiene el docente D-001 este mes?"}' "$RAG_URL/api/v1/ask")"
+pin_reject="$(auth_request "$STAFF_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"Cuántas tardanzas tiene el docente D-001 este mes?"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -128,7 +132,7 @@ print("OK: Intento de consulta por PIN/código docente rechazado formalmente por
 # 4. Asistente RAG: Modo Degradado con Citas Verificadas (S3, S4)
 # -----------------------------------------------------------------------------
 echo "--- 4. Asistente RAG: Modo Degradado Determinista con Citas Verificadas (ADR-013) ---"
-tol_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es el tiempo de tolerancia para el ingreso docente?"}' "$RAG_URL/api/v1/ask")"
+tol_resp="$(auth_request "$STAFF_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es el tiempo de tolerancia para el ingreso docente?"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -145,7 +149,7 @@ doc = first.get("documento", "")
 print(f"OK: Consulta sobre tolerancia respondida con cita exacta de {art} ({doc})")
 ' "$tol_resp"
 
-just_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"cuánto tiempo tengo para justificar una omisión de marcación por falla de reloj?"}' "$RAG_URL/api/v1/ask")"
+just_resp="$(auth_request "$STAFF_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"cuánto tiempo tengo para justificar una omisión de marcación por falla de reloj?"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -157,7 +161,7 @@ print("OK: Consulta sobre justificación de omisión respondida con cita del Art
 ' "$just_resp"
 
 # Consulta fuera de alcance -> Cero alucinación
-out_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es la capital de Italia?"}' "$RAG_URL/api/v1/ask")"
+out_resp="$(auth_request "$STAFF_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es la capital de Italia?"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -172,7 +176,7 @@ print("OK: Consulta fuera de ámbito normativo rechazada sin alucinación (cero 
 # -----------------------------------------------------------------------------
 echo "--- 5. Esc-07: Resiliencia ante Fallo de Servicio y Alerta Operativa < 1 min ---"
 # Simulamos emisión de alerta por servicio caído y comprobamos recepción en notification-hub
-esc07_alert="$(curl -s -X POST -H 'Content-Type: application/json' -d '{
+esc07_alert="$(auth_request "$ADMIN_TOKEN" -X POST -H 'Content-Type: application/json' -d '{
   "tipo": "ServiceDown",
   "severidad": "CRITICAL",
   "origen": "platform-healthcheck",

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { verifyIngest } from "./verify-t05-ingest.mjs";
+import { SEED_SPECIALIST_EMAIL, bearer, deviceSerialForIe, freshTimestamp, loginToken } from "./lib/auth.mjs";
 
 const GATEWAY_URL = process.env.GATEWAY_URL ?? "http://localhost:3001";
 const REPORTING_URL = process.env.REPORTING_URL ?? "http://localhost:3004";
@@ -9,21 +10,25 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let staffToken;
+
 async function getIeDashboard(ieId, date) {
-  const res = await fetch(`${REPORTING_URL}/api/v1/dashboards/ie/${ieId}?date=${date}`);
+  const res = await fetch(`${REPORTING_URL}/api/v1/dashboards/ie/${ieId}?date=${date}`, { headers: bearer(staffToken) });
   if (!res.ok) throw new Error(`Dashboard request failed with status ${res.status}`);
   return await res.json();
 }
 
 async function main() {
   console.log("--- Starting T05 E2E Verification ---");
+  staffToken = await loginToken(SEED_SPECIALIST_EMAIL);
 
   // Choose target institution and date
   // Looking for an IE and date with remaining slots
   const targetIe = "IE-005";
-  const targetDate = "2026-11-17"; // currently presentes: 0, total: 4
+  // Default to today (UTC) so marks stay inside the 72 h ingestion window.
+  const targetDate = process.env.T05_DATE ?? new Date().toISOString().slice(0, 10);
   const userPin = "D-017"; // docente 17 of IE-005 (has consent OTORGADO)
-  const timestamp = `${targetDate}T12:00:00Z`;
+  const timestamp = freshTimestamp(targetDate, "12:00:00"); // unique per run; replayed unchanged below
 
   console.log(`Target: ${targetIe} on ${targetDate} for worker ${userPin}`);
 
@@ -35,7 +40,7 @@ async function main() {
   const traceId = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
   const spanId = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
   const traceparent = `00-${traceId}-${spanId}-01`;
-  const deviceSerial = `DEV-T05-${Date.now()}`;
+  const deviceSerial = deviceSerialForIe(targetIe); // registered device of the IE (SIM-0005 for IE-005)
 
   const payload = {
     deviceSerial,

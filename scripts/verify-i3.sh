@@ -42,9 +42,10 @@ wait_for_http "$REPORTING_URL/health" "Reporting API"
 
 test_date="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d"))')"
 periodo="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m"))')"
-ts_puntual="${test_date}T08:05:00Z"
-ts_tardanza="${test_date}T08:35:00Z"
-serial="DEV-I3-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:8])')"
+# SIM-0001 is the registered device of IE-001; fresh timestamps make reruns unique (minutes stay exact).
+ts_puntual="$(fresh_timestamp "$test_date" "08:05:00")"
+ts_tardanza="$(fresh_timestamp "$test_date" "08:35:00")"
+serial="$(device_serial_for_ie IE-001)"
 
 echo "--- 1. Ingesta de marcaciones: D-001 puntual (08:05) y D-002 con tardanza de 35 min (08:35) ---"
 batch="$(cat <<EOF
@@ -127,12 +128,12 @@ print(f"OK: Descuento liquidado de forma auditable: S/ {tot} por {min_t} min de 
 ' "$discount_resp"
 
 echo "--- 5. Verificacion del patron Outbox atomico ---"
+dash="$(report_curl "$REPORTING_URL/api/v1/dashboards/ugel")"
 python3 -c '
-import urllib.request, json
+import json, sys
 # Comprueba que el engine haya procesado y consolidado
-req = urllib.request.urlopen("http://localhost:3004/api/v1/dashboards/ugel")
-dash = json.loads(req.read().decode())
+dash = json.loads(sys.argv[1])
 assert any(ie["ie_id"] == "IE-001" for ie in dash.get("ies", []))
 print("OK: Eventos de consolidacion llegaron correctamente a traves de RabbitMQ tras publicacion de outbox")
-'
+' "$dash"
 echo "=== Todos los criterios de I-3 completados y verificados con exito ==="

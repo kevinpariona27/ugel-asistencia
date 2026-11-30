@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { Agent, request as httpRequest } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -153,7 +152,7 @@ async function verify() {
   for (const [ie, accepted, forReview] of [[FIRST_IE, 1, 0], [SECOND_IE, 0, 1]]) {
     const result = await request(gateway, "/api/v1/ingest/simulate", {
       label: `submit synthetic mark ${ie}`, method: "POST", status: 201,
-      body: { deviceSerial: `B01-${randomUUID()}`, ieId: ie, marks: [{ userPin: PIN, type: "IN", deviceTimestamp: timestamp }] },
+      body: { deviceSerial: `SIM-${ie.slice(3).padStart(4, "0")}`, ieId: ie, marks: [{ userPin: PIN, type: "IN", deviceTimestamp: timestamp }] },
     });
     requireCondition(result?.total === 1 && result.accepted === accepted && result.forReview === forReview,
       `mark classification ${ie}: expected accepted=${accepted} and forReview=${forReview}`);
