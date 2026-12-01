@@ -119,7 +119,7 @@ beforeEach(() => {
   state.verifications = 0;
   state.held = new Map();
   state.users = ["a@test", "b@test"].map((email, i) => ({
-    id: i + 1, email, nombre: email, rol: "DOCENTE", ie_scope: null, password_hash: hashPassword(PASSWORD),
+    id: i + 1, email, nombre: email, rol: "DIRECTOR_IE", ie_scope: "IE-001", password_hash: hashPassword(PASSWORD),
   }));
 });
 
@@ -178,7 +178,7 @@ describe("login lockout (SR-2)", () => {
     expect(await attempt("  a@TEST ", PASSWORD)).toBe("ok");
     for (let i = 0; i < 5; i++) await attempt("a@test", "wrong");
     expect(await attempt(" A@TEST", PASSWORD)).toBe("Credenciales no válidas");
-    expect(state.sql.some((q) => q.includes("lower(email) = $1"))).toBe(true);
+    expect(state.sql.some((q) => q.includes("lower(u.email) = $1"))).toBe(true);
   });
 
   it("purges attempts older than one day on a failed attempt", async () => {

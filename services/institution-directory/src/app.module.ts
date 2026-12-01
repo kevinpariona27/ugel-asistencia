@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   UseGuards,
@@ -19,6 +20,7 @@ import { ConsentServiceTokenGuard, DeviceServiceTokenGuard, ReplicaServiceTokenG
 import { ConsentController, ConsentLookupController } from "./consent.controller";
 import { InternalSyncController } from "./internal-sync.controller";
 import { randomUUID } from "crypto";
+import { linkTeacherAccount } from "./teacher-link";
 
 @Controller("api/v1/auth")
 class AuthController {
@@ -41,6 +43,13 @@ class CatalogController {
       `SELECT codigo, nombre, nivel, modalidad, unidad_costeo FROM ii_ee ORDER BY codigo`,
     );
     return rows;
+  }
+
+  /** specs/006 SR-1: only the administrator links a DOCENTE account to a teacher (or unlinks it with null). */
+  @Put("users/:id/teacher")
+  @Roles("ADMINISTRADOR")
+  async linkTeacher(@Param("id") id: string, @Body() body: { docenteCodigo?: unknown } | undefined) {
+    return await linkTeacherAccount(getPool(), id, body?.docenteCodigo === undefined ? undefined : body.docenteCodigo);
   }
 
   @Get("ie/:ieCodigo/docentes")

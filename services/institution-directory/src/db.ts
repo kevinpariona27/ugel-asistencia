@@ -48,6 +48,8 @@ export interface Usuario {
   nombre: string;
   rol: "ADMINISTRADOR" | "ESPECIALISTA_UGEL" | "DIRECTOR_IE" | "DOCENTE" | "RESPONSABLE_IE";
   ie_scope: string | null;
+  /** specs/006: teacher linked to a DOCENTE account. */
+  docente_codigo?: string | null;
 }
 
 export interface Consentimiento {
@@ -141,6 +143,10 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
       ie_scope text,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- specs/006: a DOCENTE account is linked to at most one teacher, and a teacher to at most one account.
+    ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS docente_codigo text REFERENCES docentes(codigo);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_usuarios_docente_codigo ON usuarios (docente_codigo)
+      WHERE docente_codigo IS NOT NULL;
   `);
 
   await p.query(`
@@ -292,6 +298,12 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
         [email, seedHash(), nombre, rol, ieScope],
       );
     }
+    // specs/006: the synthetic teacher account is linked to its synthetic teacher, once.
+    await p.query(
+      `UPDATE usuarios SET docente_codigo = 'D-001'
+       WHERE email = 'docente.d001@ugel.gob.pe' AND docente_codigo IS NULL
+         AND EXISTS (SELECT 1 FROM docentes WHERE codigo = 'D-001' AND ie_codigo = usuarios.ie_scope)`,
+    );
   } else {
     console.warn("[institution-directory] SEED_USER_PASSWORD no definido: no se siembran usuarios");
   }

@@ -27,7 +27,7 @@ const { AppModule } = await import("../src/app.module");
 function token(rol: string, ieScope: string | null) {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const head = b64({ alg: "HS256", typ: "JWT" });
-  const body = b64({ sub: 7, rol, ieScope, exp: Math.floor(Date.now() / 1000) + 3600 });
+  const body = b64({ sub: 7, rol, ieScope, docente: rol === "DOCENTE" ? "D-001" : null, exp: Math.floor(Date.now() / 1000) + 3600 });
   const sig = createHmac("sha256", JWT_SECRET).update(`${head}.${body}`).digest("base64url");
   return `Bearer ${head}.${body}.${sig}`;
 }
