@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { createHmac } from "node:crypto";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { flushAccessAudits } from "@ugel/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AttendanceController } from "../src/attendance.controller";
 import { DiscountEngine } from "../src/discount-engine";
@@ -23,7 +24,13 @@ function bearer(sub: number, rol: string, ieScope: string | null) {
   const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub, rol, ieScope, exp: Math.floor(Date.now() / 1000) + 60 })}`;
   return `Bearer ${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
 }
-const audits = () => query.mock.calls.filter(([sql]) => /INSERT INTO auditoria_accesos/.test(String(sql))).map(([, params]) => params as unknown[]);
+// One entry per audit row; batched granted reads arrive as multi-row inserts of 8 columns per row.
+const audits = () => query.mock.calls
+  .filter(([sql]) => /INSERT INTO auditoria_accesos/.test(String(sql)))
+  .flatMap(([, params]) => {
+    const values = params as unknown[];
+    return Array.from({ length: values.length / 8 }, (_, i) => values.slice(i * 8, i * 8 + 8));
+  });
 
 async function withApp(run: (call: (method: string, path: string, token?: string, body?: object) => Promise<Response>) => Promise<void>) {
   const resolve = vi.fn().mockResolvedValue(undefined);
@@ -89,6 +96,9 @@ it("audits every denial and granted marking reads, and a failing insert never ch
     expect((await call("GET", "/incidences/IE-001/2026-11-19", bearer(7, "DIRECTOR_IE", "IE-002"))).status).toBe(403);
     expect((await call("GET", "/incidences/IE-001/2026-11-19", bearer(8, "DIRECTOR_IE", "IE-001"))).status).toBe(200);
     expect((await call("GET", "/discounts/IE-001/2026-11/D-001", bearer(9, "ESPECIALISTA_UGEL", null))).status).toBe(200);
+    // Denials are written before the response, without waiting for the batch.
+    expect(audits().filter((row) => row[6] === false)).toHaveLength(2);
+    await flushAccessAudits();
     // [user_id, user_email, rol, action, resource, target_ie, granted, reason]
     expect(audits()).toEqual([
       [null, null, null, "GET", "/api/v1/incidences/IE-001/2026-11-19", "IE-001", false, expect.any(String)],
@@ -104,7 +114,9 @@ it("audits every denial and granted marking reads, and a failing insert never ch
     });
     expect((await call("GET", "/incidences/IE-001/2026-11-19", bearer(7, "DIRECTOR_IE", "IE-002"))).status).toBe(403);
     expect((await call("GET", "/incidences/IE-001/2026-11-19", bearer(8, "DIRECTOR_IE", "IE-001"))).status).toBe(200);
-    expect(log.mock.calls.some(([line]) => String(line).includes("access_audit_failed"))).toBe(true);
+    await flushAccessAudits();
+    // Both the denial (written at once) and the granted read (written by the batch) are logged.
+    expect(log.mock.calls.filter(([line]) => String(line).includes("access_audit_failed"))).toHaveLength(2);
     log.mockRestore();
   });
 });

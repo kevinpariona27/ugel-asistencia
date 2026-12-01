@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { WebSocket, WebSocketServer } from "ws";
+import { flushAccessAudits } from "@ugel/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CacheController, DashboardController, handleUpgrade } from "../src/app";
 import { CacheService } from "../src/cache.service";
@@ -25,7 +26,13 @@ function bearer(sub: number, rol: string, ieScope: string | null) {
   const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub, rol, ieScope, exp: Math.floor(Date.now() / 1000) + 60 })}`;
   return `Bearer ${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
 }
-const audits = () => query.mock.calls.filter(([sql]) => /INSERT INTO auditoria_accesos/.test(String(sql))).map(([, params]) => params as unknown[]);
+// One entry per audit row; batched granted reads arrive as multi-row inserts of 8 columns per row.
+const audits = () => query.mock.calls
+  .filter(([sql]) => /INSERT INTO auditoria_accesos/.test(String(sql)))
+  .flatMap(([, params]) => {
+    const values = params as unknown[];
+    return Array.from({ length: values.length / 8 }, (_, i) => values.slice(i * 8, i * 8 + 8));
+  });
 
 const admin = bearer(1, "ADMINISTRADOR", null);
 const staff = bearer(2, "ESPECIALISTA_UGEL", null);
@@ -60,6 +67,9 @@ it("protects dashboards and cache operations by RBAC and audits decisions", asyn
     expect((await call("POST", "/cache/invalidate", admin)).status).toBe(201);
     expect((await call("GET", "/cache/stats", admin)).status).toBe(200);
 
+    // Denials are written before the response, without waiting for the batch.
+    expect(audits().filter((row) => row[6] === false)).toHaveLength(9);
+    await flushAccessAudits();
     const denials = audits().filter((row) => row[6] === false);
     expect(denials).toHaveLength(9);
     expect(denials[0]).toEqual([null, null, null, "GET", "/api/v1/dashboards/ugel", null, false, expect.any(String)]);

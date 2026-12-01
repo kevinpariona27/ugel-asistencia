@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import {
-  authorize, buildAccessAudit, readActor, recordAccessAudit,
+  authorize, buildAccessAudit, enqueueAccessAudit, readActor, recordAccessAudit,
   type Actor, type AccessAuditRequest, type Resource,
 } from "@ugel/contracts";
 import { getPool } from "./db";
@@ -12,7 +12,7 @@ export interface AccessRequest extends AccessAuditRequest {
 /**
  * Single authorization entry for this service: 401 without a valid token, 403 outside the RBAC
  * matrix, 400 when the target IE is required but invalid. Denials are always audited; granted reads
- * of marking data are audited when `auditGranted` is set (SR-9, RF-18). Audit failures never change the response.
+ * of marking data are queued for a batched audit when `auditGranted` is set (SR-9, RF-18). Audit failures never change the response.
  */
 export async function enforce(
   request: AccessRequest,
@@ -32,6 +32,7 @@ export async function enforce(
     throw new ForbiddenException("La operación no está permitida para su rol o institución.");
   }
   if (options.requireIe && !validIe) throw new BadRequestException("Se requiere una institución válida.");
-  if (options.auditGranted) await recordAccessAudit(getPool, buildAccessAudit(result, request, resource, target));
+  // Granted reads are queued and written in batches, off the response path (QA-04).
+  if (options.auditGranted) enqueueAccessAudit(getPool, buildAccessAudit(result, request, resource, target));
   return result.actor;
 }
