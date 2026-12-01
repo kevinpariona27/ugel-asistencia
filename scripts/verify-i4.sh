@@ -198,14 +198,15 @@ new_docente_pin="TEST-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:12])')"
 REPORTING_TOKEN="$token_dir_001" report_curl -H 'Content-Type: application/json' \
   -d "{\"codigo\":\"$new_docente_pin\",\"nombre\":\"Docente Repl Integracion\",\"dni\":\"77889900\",\"apellidos\":\"Perez Test\"}" \
   "$DIRECTORY_URL/api/v1/ie/IE-001/docentes" >/dev/null
-new_consent="$(REPORTING_TOKEN="$token_especialista" report_curl "$DIRECTORY_URL/api/v1/consent/$new_docente_pin")"
+new_consent="$(curl --fail --silent --show-error -H "x-service-token: $CONSENT_SERVICE_TOKEN" "$DIRECTORY_URL/api/v1/consent/$new_docente_pin")"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["estado"] == "NO_REGISTRADO" and d["otorgado"] is False, d' "$new_consent"
 echo "OK: El alta de un docente no crea consentimiento automáticamente"
 
 # Esperar que attendance-engine replique el docente vía RabbitMQ MasterDataChanged
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS + 2))
 while :; do
-  replica_docentes="$(REPORTING_TOKEN="$token_dir_001" report_curl "$ENGINE_URL/api/v1/replica/docentes/IE-001" || true)"
+  # The replica is an OPERACION resource (ADMINISTRADOR only, specs/002); directors get 403.
+  replica_docentes="$(REPORTING_TOKEN="$token_admin" report_curl "$ENGINE_URL/api/v1/replica/docentes/IE-001" || true)"
   if TARGET="$new_docente_pin" python3 -c '
 import json, os, sys
 docentes = json.loads(sys.argv[1]) if sys.argv[1] else []
