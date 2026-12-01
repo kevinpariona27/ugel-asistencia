@@ -66,6 +66,7 @@ export class PermissionsService {
   async justificarOmision(
     solicitud: JustificacionOmisionSolicitud,
     ahora = new Date(),
+    autor: Actor | null = null,
   ): Promise<{ id: number; admisible: boolean; mensaje: string }> {
     const pool = this.getDb();
     const omisionEndOfDay = new Date(`${solicitud.fechaOmision}T23:59:59.999Z`);
@@ -82,8 +83,8 @@ export class PermissionsService {
     const res = await pool.query(
       `INSERT INTO permisos_justificaciones (
          ie_id, docente_pin, tipo, fecha_inicio, fecha_fin, motivo,
-         documento_adjunto, horas_descuento, estado, trace_id
-       ) VALUES ($1, $2, 'JUSTIFICACION_OMISION', $3, $3, $4, $5, 0, 'PENDIENTE', $6)
+         documento_adjunto, horas_descuento, estado, trace_id, solicitado_por, solicitado_rol
+       ) VALUES ($1, $2, 'JUSTIFICACION_OMISION', $3, $3, $4, $5, 0, 'PENDIENTE', $6, $7, $8)
        RETURNING id`,
       [
         solicitud.ieId,
@@ -92,6 +93,8 @@ export class PermissionsService {
         solicitud.motivo,
         solicitud.documentoAdjunto ?? null,
         solicitud.traceId ?? null,
+        autor?.id ?? null,
+        autor?.role ?? null,
       ],
     );
     return {
@@ -105,8 +108,11 @@ export class PermissionsService {
    * Incidences of one IE and month with their latest omission justification (specs/003 SR-5).
    * `diasConDatos` counts consolidated days, so "no data" is not mistaken for "no incidences".
    */
-  async incidenciasDelMes(ieId: string, periodo: string): Promise<CierreIncidencias> {
+  async incidenciasDelMes(ieId: string, periodo: string, docentePin?: string): Promise<CierreIncidencias> {
     requirePeriod(periodo);
+    // specs/006: a teacher's own view filters by its code; the director's closing reads the whole IE.
+    const pinFilter = docentePin ? " AND i.docente_pin = $3" : "";
+    const incidenceParams = docentePin ? [ieId, periodo, docentePin] : [ieId, periodo];
     const db = this.getDb();
     const [days, rows] = await Promise.all([
       db.query(`SELECT COUNT(*) AS dias FROM consolidaciones_diarias WHERE ie_id = $1 AND ${MONTH_RANGE}`, [ieId, periodo]),
@@ -121,9 +127,9 @@ export class PermissionsService {
              AND p.fecha_inicio = i.fecha
            ORDER BY p.id DESC LIMIT 1
          ) j ON true
-         WHERE i.ie_id = $1 AND i.${MONTH_RANGE}
+         WHERE i.ie_id = $1 AND i.${MONTH_RANGE}${pinFilter}
          ORDER BY i.fecha, i.docente_pin, i.id`,
-        [ieId, periodo],
+        incidenceParams,
       ),
     ]);
     const incidencias: IncidenciaDelMes[] = rows.rows.map((r: any) => ({
@@ -139,6 +145,59 @@ export class PermissionsService {
       pendientes: incidencias.filter((i) => i.estado === "PENDIENTE").length,
       incidencias,
     };
+  }
+
+  /**
+   * specs/006 SR-3 (HU-05): one teacher's marks (Lima time) and incidences for a month.
+   * Callers pass the IE and code from the token, never from the request.
+   */
+  async historialDocente(ieId: string, docentePin: string, periodo: string) {
+    requirePeriod(periodo);
+    const [marks, closing] = await Promise.all([
+      this.getDb().query(
+        `SELECT to_char(device_timestamp AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS fecha,
+                to_char(device_timestamp AT TIME ZONE 'America/Lima', 'HH24:MI') AS hora, type, status
+         FROM marcaciones
+         WHERE ie_id = $1 AND user_pin = $2
+           AND to_char(device_timestamp AT TIME ZONE 'America/Lima', 'YYYY-MM') = $3
+         ORDER BY device_timestamp`,
+        [ieId, docentePin, periodo],
+      ),
+      this.incidenciasDelMes(ieId, periodo, docentePin),
+    ]);
+    const marcaciones = marks.rows.map((r: any) => ({ fecha: r.fecha, hora: r.hora, tipo: r.type, estado: r.status }));
+    return {
+      ieId, docentePin, periodo,
+      marcaciones, sinMarcaciones: marcaciones.length === 0,
+      pendientes: closing.pendientes, incidencias: closing.incidencias,
+    };
+  }
+
+  /**
+   * specs/006 SR-4 (HU-14, RF-08): a teacher justifies one of its own incidences within 24 h.
+   * The IE and teacher code come from the actor; a different code in the body is refused.
+   */
+  async justificarPropia(actor: Actor, body: { docentePin?: unknown; fechaOmision?: unknown; motivo?: unknown }, ahora = new Date()) {
+    if (actor.role !== "DOCENTE" || !actor.teacher || !actor.institution) {
+      throw new ForbiddenException("Solo un docente vinculado justifica sus propias incidencias.");
+    }
+    if (body?.docentePin !== undefined && body.docentePin !== actor.teacher) {
+      throw new ForbiddenException("Un docente solo justifica sus propias incidencias.");
+    }
+    const fecha = body?.fechaOmision;
+    if (!isCalendarDate(fecha)) throw new BadRequestException("fechaOmision inválida; use AAAA-MM-DD.");
+    const motivo = typeof body?.motivo === "string" ? body.motivo.trim() : "";
+    if (motivo.length < 3 || motivo.length > 500) {
+      throw new BadRequestException("El motivo debe tener entre 3 y 500 caracteres.");
+    }
+    const own = await this.getDb().query(
+      `SELECT 1 FROM incidencias WHERE ie_id = $1 AND docente_pin = $2 AND fecha = $3::date LIMIT 1`,
+      [actor.institution, actor.teacher, fecha],
+    );
+    if (!own.rows.length) throw new NotFoundException("No tiene una incidencia registrada en esa fecha.");
+    return this.justificarOmision(
+      { ieId: actor.institution, docentePin: actor.teacher, fechaOmision: fecha, motivo }, ahora, actor,
+    );
   }
 
   /** Omission justifications of one IE and month, each with its decision history (specs/003 SR-5). */
@@ -272,6 +331,12 @@ const MONTH_RANGE = `fecha >= ($2 || '-01')::date AND fecha < (($2 || '-01')::da
 function requirePeriod(periodo: unknown): string {
   if (typeof periodo !== "string" || !PERIOD.test(periodo)) throw new BadRequestException("Periodo no válido (AAAA-MM).");
   return periodo;
+}
+
+function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 const iso = (value: unknown) => (value == null ? null : new Date(value as string).toISOString());
