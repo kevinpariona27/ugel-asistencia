@@ -84,8 +84,16 @@ function ConfirmDialog({ open, title, children, confirmLabel, onCancel, onConfir
 }
 
 const HISTORY_LABELS = {
-  SUBMITTED: "Remitido", REPLAYED: "Reintento", OBSERVED: "Observado", RESUBMITTED: "Nueva versión remitida",
+  SUBMITTED: "Remitido", REPLAYED: "Reintento", OBSERVED: "Observado", RESUBMITTED: "Nueva versión remitida", VISADO: "Visado",
 };
+
+/** specs/005 SR-2: timeliness against the third business day of the following month. */
+const PLAZO_LABELS = { EN_PLAZO: "En plazo", VENCIDO: "Vencido", A_TIEMPO: "A tiempo", FUERA_DE_PLAZO: "Fuera de plazo" };
+
+function formatDay(isoDate) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate ?? "");
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "No disponible";
+}
 
 function nextAction({ closing, submission, reportVersion }) {
   if (submission?.estado === "OBSERVADO") {
@@ -230,14 +238,20 @@ export function DirectorOperationalView({
   preview, onPreview, previewLoading, previewError,
   versions = [],
   onGenerate,
+  deadline = null,
+  plazo = null,
+  unidocente = false,
+  declaracion = null,
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [generating, setGenerating] = useState(false);
   const observed = submission?.estado === "OBSERVADO";
   const editable = !submission || observed;
   const sameAsObserved = observed && reportVersion === submission.version;
-  const canSubmit = Boolean(reportVersion && preview?.version === reportVersion && !sameAsObserved);
+  const canSubmit = Boolean(reportVersion && preview?.version === reportVersion && !sameAsObserved && (!declaracion || accepted));
+  const currentVersion = submission ? versions.find((v) => v.numero_version === submission.numero_version) : null;
   const submitLabel = observed ? "Remitir nueva versión" : "Remitir cierre mensual";
   const [badgeClass, badgeLabel] = observed
     ? ["badge-observed", "Observado"]
@@ -248,9 +262,10 @@ export function DirectorOperationalView({
     if (submitting || !canSubmit || !onSubmit) return;
     setSubmitting(true);
     try {
-      await onSubmit({ institution, period, version: reportVersion });
+      await onSubmit({ institution, period, version: reportVersion, declaracionJurada: accepted });
     } finally {
       setSubmitting(false);
+      setAccepted(false);
     }
   }
 
@@ -281,6 +296,12 @@ export function DirectorOperationalView({
         <>
           {!loading && (
             <p className="next-action" role="status"><strong>Siguiente acción:</strong> {nextAction({ closing, submission, reportVersion })}</p>
+          )}
+          {!loading && deadline && (
+            <p className="deadline-line">
+              Fecha límite de remisión: <strong>{formatDay(deadline)}</strong> (tercer día hábil del mes siguiente)
+              {plazo && <> · <span className={`plazo plazo-${plazo.toLowerCase()}`}>{PLAZO_LABELS[plazo] ?? plazo}</span></>}
+            </p>
           )}
           {error && <div className="alert-box error" role="alert">{error}</div>}
 
@@ -354,6 +375,12 @@ export function DirectorOperationalView({
                       <pre tabIndex={0} aria-labelledby="report-preview-title" className="report-preview">{preview.content}</pre>
                     </section>
                   )}
+                  {declaracion && (
+                    <label className="sworn-statement">
+                      <input type="checkbox" checked={accepted} required onChange={(event) => setAccepted(event.target.checked)} />
+                      <span><strong>Declaración jurada:</strong> {declaracion}</span>
+                    </label>
+                  )}
                   <div className="portal-actions">
                     <button
                       type="button"
@@ -365,6 +392,13 @@ export function DirectorOperationalView({
                     </button>
                   </div>
                 </div>
+              )}
+              {submission && unidocente && (
+                <p className="visado-line" role="status">
+                  {currentVersion?.visado_at
+                    ? <>Visado UGEL: visado por {currentVersion.visado_por} · {formatLima(currentVersion.visado_at)} (Lima)</>
+                    : <>Visado UGEL: pendiente (institución unidocente)</>}
+                </p>
               )}
               {submission && <SubmissionRecord versions={versions} history={history} />}
             </>
@@ -507,18 +541,34 @@ function ObservePanel({ item, onObserve, onClose }) {
   );
 }
 
-function TrackingTable({ tracking, error, onStartObserve }) {
+function TrackingTable({ tracking, error, onStartObserve, deadline, onVisar, isAdmin, onSetUnidocente }) {
+  const [visarTarget, setVisarTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function confirmVisar() {
+    const row = visarTarget;
+    setVisarTarget(null);
+    if (!row || busy || !onVisar) return;
+    setBusy(true);
+    try {
+      await onVisar(row);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section aria-labelledby="tracking-heading">
       <h3 id="tracking-heading">Seguimiento de cierres</h3>
       <p className="portal-subtitle">Incluye las II.EE. con datos de asistencia o remisión en el periodo.</p>
+      {deadline && <p className="deadline-line">Fecha límite: <strong>{formatDay(deadline)}</strong> (tercer día hábil del mes siguiente)</p>}
       {error ? <div className="alert-box error" role="alert">{error}</div> : tracking.length === 0 ? (
         <div className="empty-state">No hay instituciones con datos ni remisiones en este periodo.</div>
       ) : (
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de cierres (desplazable)">
           <table className="portal-table" aria-label="Seguimiento de cierres">
             <thead>
-              <tr><th>Institución</th><th>Estado</th><th>Versión</th><th>Última acción (Lima)</th><th>Acción</th></tr>
+              <tr><th>Institución</th><th>Estado</th><th>Plazo</th><th>Versión</th><th>Última acción (Lima)</th>{isAdmin && <th>Unidocente</th>}<th>Acción</th></tr>
             </thead>
             <tbody>
               {tracking.map((row) => (
@@ -527,13 +577,26 @@ function TrackingTable({ tracking, error, onStartObserve }) {
                   <td>
                     {TRACKING_LABELS[row.estado] ?? row.estado}
                     {row.observacion && <div className="item-note wrap-anywhere">{row.observacion}</div>}
+                    {row.pendienteVisado && <div className="item-note">Pendiente de visado</div>}
+                    {row.unidocente && !isAdmin && <div className="item-note">Unidocente</div>}
                   </td>
+                  <td>{PLAZO_LABELS[row.plazo] ?? "—"}</td>
                   <td>{row.numero_version ? `v${row.numero_version}` : "—"}</td>
                   <td>{row.last_action_at ? formatLima(row.last_action_at) : "—"}</td>
+                  {isAdmin && (
+                    <td>
+                      <input type="checkbox" checked={Boolean(row.unidocente)} aria-label={`${row.institution} unidocente`}
+                        disabled={!onSetUnidocente} onChange={(event) => onSetUnidocente?.(row, event.target.checked)} />
+                    </td>
+                  )}
                   <td>
-                    {row.estado === "REMITIDO" && onStartObserve
-                      ? <button type="button" className="btn" onClick={() => onStartObserve(row)}>Observar</button>
-                      : "—"}
+                    <div className="portal-actions">
+                      {row.estado === "REMITIDO" && onStartObserve &&
+                        <button type="button" className="btn" onClick={() => onStartObserve(row)}>Observar</button>}
+                      {row.pendienteVisado && onVisar &&
+                        <button type="button" className="btn" disabled={busy} onClick={() => setVisarTarget(row)}>Visar</button>}
+                      {!(row.estado === "REMITIDO" && onStartObserve) && !(row.pendienteVisado && onVisar) && "—"}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -541,6 +604,13 @@ function TrackingTable({ tracking, error, onStartObserve }) {
           </table>
         </div>
       )}
+      <ConfirmDialog open={Boolean(visarTarget)} title="Confirmar visado" confirmLabel="Confirmar visado"
+        onCancel={() => setVisarTarget(null)} onConfirm={confirmVisar}>
+        <p>
+          Se registrará su visado de la versión <strong>{visarTarget?.numero_version}</strong> de{" "}
+          <strong>{visarTarget?.institution}</strong> (institución unidocente). Una nueva versión requerirá otro visado.
+        </p>
+      </ConfirmDialog>
     </section>
   );
 }
@@ -551,6 +621,10 @@ export function PersonalOperationalView({
   pending = [],
   tracking = [],
   trackingError = null,
+  deadline = null,
+  onVisar,
+  isAdmin = false,
+  onSetUnidocente,
   observing = null,
   onStartObserve,
   onObserve,
@@ -593,7 +667,8 @@ export function PersonalOperationalView({
             <DecisionPanel key={selected.id} item={selected} onDecide={onDecide} onClose={() => onSelect?.(null)} />
           ) : (
             <>
-              <TrackingTable tracking={tracking} error={trackingError} onStartObserve={onObserve ? (onStartObserve ?? (() => {})) : undefined} />
+              <TrackingTable tracking={tracking} error={trackingError} deadline={deadline} onVisar={onVisar}
+                isAdmin={isAdmin} onSetUnidocente={onSetUnidocente} onStartObserve={onObserve ? (onStartObserve ?? (() => {})) : undefined} />
               <section aria-labelledby="pending-heading">
                 <h3 id="pending-heading">Justificaciones pendientes</h3>
                 {pending.length === 0 ? (
@@ -736,11 +811,12 @@ function AuthenticatedPortal({ session, onExit }) {
         await fetch(`${ENGINE_BASE}/api/v1/incidences/${encodeURIComponent(institution)}/month/${encodeURIComponent(period)}`, { signal, headers: auth }),
         "No se pudieron consultar las incidencias del periodo.",
       );
+      const rules = await readJson(await fetch(`${url}/rules`, { signal, headers: auth }), "No se pudo consultar el plazo del periodo.");
       if (!data.submission || data.submission.estado === "OBSERVADO") {
         const { report } = await readJson(await fetch(`${url}/version`, { signal, headers: auth }), "No se pudo consultar la versión de Formato 01.");
-        return { ...data, report, closing };
+        return { ...data, report, closing, rules };
       }
-      return { ...data, closing };
+      return { ...data, closing, rules };
     }
     async function loadPersonal() {
       const [submissions, pending, tracking] = await Promise.all([
@@ -755,7 +831,7 @@ function AuthenticatedPortal({ session, onExit }) {
             return { error: failure.message };
           }),
       ]);
-      return { submissions, pending, tracking: tracking?.institutions, trackingError: tracking?.error ?? null };
+      return { submissions, pending, tracking: tracking?.institutions, trackingDeadline: tracking?.deadline ?? null, trackingError: tracking?.error ?? null };
     }
     (isDirector ? loadDirector() : loadPersonal())
       .then((data) => { if (!signal.aborted) setResult({ period, refresh, data }); })
@@ -836,6 +912,42 @@ function AuthenticatedPortal({ session, onExit }) {
     setRefresh((count) => count + 1);
   }
 
+  async function visar(row) {
+    const url = `${API_BASE}/api/v1/submissions/monthly/${encodeURIComponent(row.institution)}/${encodeURIComponent(period)}/visado`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ numero_version: row.numero_version }),
+    });
+    if (response.status === 409) {
+      setNotice(`No se registró el visado de ${row.institution}: la remisión cambió o ya tiene visado. El seguimiento se actualizó.`);
+      setRefresh((count) => count + 1);
+      return;
+    }
+    try {
+      await readJson(response, "No se pudo registrar el visado.");
+      setNotice(`Visado registrado para ${row.institution}, versión ${row.numero_version}.`);
+    } catch (failure) {
+      setNotice(failure.message);
+    }
+    setRefresh((count) => count + 1);
+  }
+
+  async function setUnidocente(row, value) {
+    const response = await fetch(`${API_BASE}/api/v1/remission-config/institutions/${encodeURIComponent(row.institution)}`, {
+      method: "PUT",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ unidocente: value }),
+    });
+    try {
+      await readJson(response, "No se pudo actualizar la configuración de la institución.");
+      setNotice(`${row.institution} ${value ? "marcada" : "desmarcada"} como unidocente.`);
+    } catch (failure) {
+      setNotice(failure.message);
+    }
+    setRefresh((count) => count + 1);
+  }
+
   async function justify(incidence, motivo) {
     const response = await fetch(`${ENGINE_BASE}/api/v1/justifications`, {
       method: "POST",
@@ -885,6 +997,8 @@ function AuthenticatedPortal({ session, onExit }) {
           error={current?.forbidden ? null : current?.error ?? (submissionError?.period === period ? submissionError.message : null)}
           submission={current?.data?.submission} history={current?.data?.history} closing={current?.data?.closing}
           versions={Array.isArray(current?.data?.versions) ? current.data.versions : []} onGenerate={generateReport}
+          deadline={current?.data?.deadline ?? current?.data?.rules?.deadline} plazo={current?.data?.plazo ?? current?.data?.rules?.plazo}
+          unidocente={Boolean(current?.data?.unidocente ?? current?.data?.rules?.unidocente)} declaracion={current?.data?.rules?.declaracionJurada}
           reportVersion={availableVersion} reportGeneratedAt={current?.data?.report?.generatedAt}
           preview={preview?.data} previewError={preview?.error} previewLoading={preview?.loading}
           onPreview={availableVersion ? () => loadPreview(availableVersion) : undefined}
@@ -896,6 +1010,7 @@ function AuthenticatedPortal({ session, onExit }) {
           submissions={Array.isArray(current?.data?.submissions) ? current.data.submissions : []}
           pending={Array.isArray(current?.data?.pending) ? current.data.pending : []}
           tracking={Array.isArray(current?.data?.tracking) ? current.data.tracking : []} trackingError={current?.data?.trackingError}
+          deadline={current?.data?.trackingDeadline} onVisar={visar} isAdmin={user.rol === "ADMINISTRADOR"} onSetUnidocente={setUnidocente}
           observing={observing} onStartObserve={(row) => { setNotice(null); setObserving(row); }} onObserve={observe}
           selected={selected} onSelect={(item) => { setNotice(null); setSelected(item); }} onDecide={decide}
           onPeriodChange={changePeriod} onRefresh={() => setRefresh((count) => count + 1)} />
