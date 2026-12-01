@@ -482,7 +482,8 @@ export function PersonalOperationalView({
   );
 }
 
-export function OperationalPortal() {
+/** `secondary(session)` renders optional content (the UGEL monitor) below the role view after sign-in. */
+export function OperationalPortal({ secondary } = {}) {
   const [session, setSession] = useState(null);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState(null);
@@ -517,7 +518,14 @@ export function OperationalPortal() {
     }
   }
 
-  if (session) return <AuthenticatedPortal session={session} onExit={() => setSession(null)} />;
+  if (session) {
+    return (
+      <>
+        <AuthenticatedPortal session={session} onExit={() => setSession(null)} />
+        {secondary?.(session)}
+      </>
+    );
+  }
 
   return (
     <section className="portal-scope" aria-labelledby="sign-in-heading">
