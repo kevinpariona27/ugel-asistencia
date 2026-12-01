@@ -93,6 +93,23 @@ describe("decidirSolicitud (specs/003 SR-2, SR-3)", () => {
     expect(state.outbox).toHaveLength(1);
   });
 
+  it("approving a permit records state and history but never touches incidences or the outbox", async () => {
+    const permit = { ...omission(), tipo: "PERMISO_CON_GOCE" };
+    const { pool, state } = fakeDb([permit], [absence()]);
+    const result = await new PermissionsService(pool as any).decidirSolicitud(staff, 7, "APROBADO", "Permiso con documento");
+    expect(result).toMatchObject({ estado: "APROBADO", incidenciasJustificadas: 0 });
+    expect(state.decisiones).toHaveLength(1);
+    expect(state.incidencias[0].estado).toBe("PENDIENTE");
+    expect(state.outbox).toHaveLength(0);
+  });
+
+  it("emits no duplicate event when the incidence was already justified", async () => {
+    const { pool, state } = fakeDb([omission()], [{ ...absence(), estado: "JUSTIFICADA" }]);
+    const result = await new PermissionsService(pool as any).decidirSolicitud(staff, 7, "APROBADO", "Ya justificada");
+    expect(result.incidenciasJustificadas).toBe(0);
+    expect(state.outbox).toHaveLength(0);
+  });
+
   it("answers 404 for an unknown request without writing anything", async () => {
     const { pool, state } = fakeDb([], []);
     await expect(new PermissionsService(pool as any).decidirSolicitud(staff, 99, "APROBADO", "Motivo")).rejects.toBeInstanceOf(NotFoundException);
