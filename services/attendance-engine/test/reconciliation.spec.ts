@@ -12,6 +12,8 @@ describe("T4 Reconciliation: Incidence Resolution and Monthly Consolidation", ()
     vi.restoreAllMocks();
     mockPool = {
       query: vi.fn(),
+      // Decisions run in a transaction; the client shares the same SQL stub as the pool.
+      connect: async () => ({ query: (sql: string, params: any[]) => mockPool.query(sql, params), release: () => {} }),
     };
     permissionsService = new PermissionsService(mockPool as any);
     discountEngine = new DiscountEngine(mockPool as any);
@@ -44,23 +46,26 @@ describe("T4 Reconciliation: Incidence Resolution and Monthly Consolidation", ()
       if (sql.includes("FROM permisos_justificaciones") && sql.includes("tipo = 'PERMISO_SIN_GOCE'")) {
         return Promise.resolve({ rows: [] });
       }
+      if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return Promise.resolve({ rows: [] });
+      // Locked read of the request
+      if (sql.includes("FROM permisos_justificaciones") && sql.includes("FOR UPDATE")) {
+        return Promise.resolve({
+          rows: [{ id: 42, ie_id: "IE-001", docente_pin: "D-001", tipo: "JUSTIFICACION_OMISION", fecha_inicio: "2026-11-19", estado: solicitudEstado }],
+        });
+      }
       // Update permisos_justificaciones
       if (sql.includes("UPDATE permisos_justificaciones")) {
         solicitudEstado = params[0];
-        return Promise.resolve({
-          rows: [{
-            ie_id: "IE-001",
-            docente_pin: "D-001",
-            tipo: "JUSTIFICACION_OMISION",
-            fecha_inicio: "2026-11-19",
-            estado: solicitudEstado,
-          }],
-        });
+        return Promise.resolve({ rows: [], rowCount: 1 });
       }
+      if (sql.includes("INSERT INTO decisiones_solicitud")) {
+        return Promise.resolve({ rows: [{ id: 1, decision: params[1], motivo: params[2], actor_id: params[3], actor_rol: params[4], decidido_at: new Date() }] });
+      }
+      if (sql.includes("INSERT INTO outbox")) return Promise.resolve({ rows: [{ id: 1 }] });
       // Update incidencias
       if (sql.includes("UPDATE incidencias")) {
         incidenciaEstado = "JUSTIFICADA";
-        return Promise.resolve({ rowCount: 1 });
+        return Promise.resolve({ rows: [{ id: 11, fecha: "2026-11-19" }], rowCount: 1 });
       }
       return Promise.resolve({ rows: [] });
     });
@@ -73,7 +78,7 @@ describe("T4 Reconciliation: Incidence Resolution and Monthly Consolidation", ()
 
     // Step B: Personal resolves the justification
     const actor = { id: "pers-01", role: "ESPECIALISTA_UGEL" };
-    await permissionsService.resolverSolicitudConRol(actor, 42, "APROBADO", actor.id);
+    await permissionsService.decidirSolicitud({ ...actor, institution: null } as any, 42, "APROBADO", "Justificación aprobada");
 
     // Step C: Calculate discount AFTER resolution -> must reflect 0 dias falta and 0 descuento
     const afterDiscount = await discountEngine.calcularDescuentoDocente("2026-11", "IE-001", "D-001");
@@ -84,7 +89,7 @@ describe("T4 Reconciliation: Incidence Resolution and Monthly Consolidation", ()
   it("rejects resolution if actor is not Personal / Especialista UGEL (S4)", async () => {
     const directorActor = { id: "dir-001", role: "DIRECTOR_IE" };
     await expect(
-      permissionsService.resolverSolicitudConRol(directorActor, 42, "APROBADO", directorActor.id),
+      permissionsService.decidirSolicitud({ ...directorActor, institution: "IE-001" } as any, 42, "APROBADO", "Motivo"),
     ).rejects.toThrow(ForbiddenException);
   });
 });

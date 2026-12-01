@@ -69,17 +69,30 @@ export class AttendanceController {
     return await this.permissions.justificarOmision(body);
   }
 
+  /** Personal decides a pending justification with a mandatory reason (specs/003 SR-2). */
+  @Post("justifications/:id/decision")
+  @UseGuards(PermissionResolveGuard)
+  @Header("Cache-Control", "no-store")
+  async decidirJustificacion(
+    @Param("id") id: string,
+    @Body() body: { decision?: unknown; motivo?: unknown },
+    @Req() req: any,
+  ) {
+    const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
+    return await this.permissions.decidirSolicitud(actor, Number(id), body?.decision, body?.motivo);
+  }
+
+  /** Legacy route for permissions and justifications; same rules as the decision route. */
   @Post("permissions/:id/resolve")
   @UseGuards(PermissionResolveGuard)
   @Header("Cache-Control", "no-store")
   async resolver(
     @Param("id") id: string,
-    @Body() body: { decision: "APROBADO" | "RECHAZADO"; motivo?: string },
+    @Body() body: { decision?: unknown; motivo?: unknown },
     @Req() req: any,
   ) {
     const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
-    await this.permissions.resolverSolicitudConRol(actor, Number(id), body.decision, actor.id, body.motivo);
-    return { id: Number(id), estado: body.decision };
+    return await this.permissions.decidirSolicitud(actor, Number(id), body?.decision, body?.motivo);
   }
 
   @Get("discounts/:ieId/:periodo/:docentePin")

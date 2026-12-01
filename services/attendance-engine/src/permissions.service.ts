@@ -1,6 +1,8 @@
-import { Injectable, ForbiddenException } from "@nestjs/common";
-import type { Pool } from "pg";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import type { Pool, PoolClient } from "pg";
+import type { Actor, IncidenceRecordedV1 } from "@ugel/contracts";
 import { getPool } from "./db";
+import { OutboxService } from "./outbox.service";
 
 export interface PermisoSolicitud {
   ieId: string;
@@ -26,6 +28,9 @@ export interface JustificacionOmisionSolicitud {
 @Injectable()
 export class PermissionsService {
   constructor(private readonly pool?: Pool) {}
+
+  /** Stateless writer of outbox rows inside the caller's transaction. */
+  private readonly outbox = new OutboxService();
 
   private getDb(): Pool {
     return this.pool ?? getPool();
@@ -96,51 +101,100 @@ export class PermissionsService {
     };
   }
 
-  async resolverSolicitud(
-    id: number,
-    decision: "APROBADO" | "RECHAZADO",
-    aprobadoPor: string,
-    motivoResolucion?: string,
-  ): Promise<void> {
-    const pool = this.getDb();
-    const res = await pool.query(
-      `UPDATE permisos_justificaciones
-       SET estado = $1, aprobado_at = now(), aprobado_por = $2
-       WHERE id = $3
-       RETURNING ie_id, docente_pin, tipo, fecha_inicio, estado`,
-      [decision, aprobadoPor, id],
-    );
-
-    if (res.rows.length > 0 && decision === "APROBADO") {
-      const r = res.rows[0];
-      if (r.tipo === "JUSTIFICACION_OMISION") {
-        const obs = motivoResolucion ?? "Omisión justificada formalmente por director";
-        await pool.query(
-          `UPDATE incidencias
-           SET estado = 'JUSTIFICADA', observacion = $1
-           WHERE ie_id = $2 AND docente_pin = $3 AND fecha = $4`,
-          [obs, r.ie_id, r.docente_pin, r.fecha_inicio],
-        );
-      }
+  /**
+   * Personal decides a pending request (specs/003 SR-2, SR-3). One transaction locks the request,
+   * rejects anything not PENDIENTE (409) without writing, stores the decision in the history and,
+   * when an omission justification is approved, marks the incidence JUSTIFICADA and queues the
+   * IncidenceRecorded event in the outbox so reporting reflects it (SR-4, ADR-004).
+   */
+  async decidirSolicitud(actor: Actor, id: number, decision: unknown, motivo: unknown): Promise<DecisionResult> {
+    if (actor.role !== "ESPECIALISTA_UGEL" && actor.role !== "ADMINISTRADOR") {
+      throw new ForbiddenException("Solo Personal de la UGEL puede decidir solicitudes.");
     }
-  }
+    if (!Number.isSafeInteger(id) || id <= 0) throw new BadRequestException("Solicitud no válida.");
+    if (decision !== "APROBADO" && decision !== "RECHAZADO") {
+      throw new BadRequestException("La decisión debe ser APROBADO o RECHAZADO.");
+    }
+    const reason = typeof motivo === "string" ? motivo.trim() : "";
+    if (reason.length < 3 || reason.length > MAX_MOTIVO) {
+      throw new BadRequestException(`El motivo es obligatorio (3 a ${MAX_MOTIVO} caracteres).`);
+    }
 
-  async resolverSolicitudConRol(
-    actor: { id: string; role: string },
-    id: number,
-    decision: "APROBADO" | "RECHAZADO",
-    aprobadoPor: string,
-    motivoResolucion?: string,
-  ): Promise<void> {
-    if (
-      actor.role !== "ESPECIALISTA_UGEL" &&
-      actor.role !== "ADMINISTRADOR" &&
-      actor.role !== "PERSONAL"
-    ) {
-      throw new ForbiddenException(
-        "Solo Personal o Especialistas de UGEL pueden resolver incidencias formales (S4)",
+    const client = await this.getDb().connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query(
+        `SELECT id, ie_id, docente_pin, tipo, to_char(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, estado
+         FROM permisos_justificaciones WHERE id = $1 FOR UPDATE`,
+        [id],
       );
+      const request = found.rows[0];
+      if (!request) throw new NotFoundException("La solicitud no existe.");
+      if (request.estado !== "PENDIENTE") throw new ConflictException(`La solicitud ya fue decidida (${request.estado}).`);
+
+      await client.query(
+        `UPDATE permisos_justificaciones SET estado = $1, aprobado_at = clock_timestamp(), aprobado_por = $2
+         WHERE id = $3 AND estado = 'PENDIENTE'`,
+        [decision, actor.id, id],
+      );
+      const stored = await client.query(
+        `INSERT INTO decisiones_solicitud (solicitud_id, decision, motivo, actor_id, actor_rol)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, decision, motivo, actor_id, actor_rol, decidido_at`,
+        [id, decision, reason, actor.id, actor.role],
+      );
+      const row = stored.rows[0];
+
+      let justified = 0;
+      if (decision === "APROBADO" && request.tipo === "JUSTIFICACION_OMISION") {
+        const updated = await client.query(
+          `UPDATE incidencias SET estado = 'JUSTIFICADA', observacion = $1
+           WHERE ie_id = $2 AND docente_pin = $3 AND fecha = $4 AND estado <> 'JUSTIFICADA'
+           RETURNING id, to_char(fecha, 'YYYY-MM-DD') AS fecha`,
+          [reason, request.ie_id, request.docente_pin, request.fecha_inicio],
+        );
+        for (const incidence of updated.rows) {
+          const event: IncidenceRecordedV1 = {
+            eventId: `${request.ie_id}-${incidence.fecha}-${request.docente_pin}-JUSTIFICADA-${row.id}`,
+            schemaVersion: 1,
+            incidenceId: Number(incidence.id),
+            ieId: request.ie_id,
+            docentePin: request.docente_pin,
+            date: incidence.fecha,
+            // Reporting projects `type` as the attendance state; JUSTIFICADA counts as a justified absence.
+            type: "JUSTIFICADA",
+            minutosTardanza: 0,
+            rule: "JUSTIFICACION_APROBADA",
+            status: "JUSTIFICADA",
+          };
+          await this.outbox.enqueue(client as unknown as PoolClient, "IncidenceRecorded", event);
+        }
+        justified = updated.rows.length;
+      }
+      await client.query("COMMIT");
+      return {
+        id,
+        estado: decision,
+        incidenciasJustificadas: justified,
+        decision: {
+          id: Number(row.id), decision: row.decision, motivo: row.motivo,
+          actorId: String(row.actor_id), actorRol: row.actor_rol, decididoAt: new Date(row.decidido_at).toISOString(),
+        },
+      };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
     }
-    await this.resolverSolicitud(id, decision, aprobadoPor, motivoResolucion);
   }
+}
+
+const MAX_MOTIVO = 500;
+
+export interface DecisionResult {
+  id: number;
+  estado: "APROBADO" | "RECHAZADO";
+  incidenciasJustificadas: number;
+  decision: { id: number; decision: string; motivo: string; actorId: string; actorRol: string; decididoAt: string };
 }

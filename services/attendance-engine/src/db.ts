@@ -111,6 +111,18 @@ export async function ensureSchema(): Promise<void> {
       trace_id          text
     );
 
+    -- Decision history of each request (specs/003 SR-2): one row per accepted decision.
+    CREATE TABLE IF NOT EXISTS decisiones_solicitud (
+      id           bigserial PRIMARY KEY,
+      solicitud_id bigint NOT NULL REFERENCES permisos_justificaciones(id),
+      decision     text NOT NULL CHECK (decision IN ('APROBADO', 'RECHAZADO')),
+      motivo       text NOT NULL,
+      actor_id     text NOT NULL,
+      actor_rol    text NOT NULL,
+      decidido_at  timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
+    CREATE INDEX IF NOT EXISTS decisiones_solicitud_solicitud_idx ON decisiones_solicitud (solicitud_id);
+
     CREATE TABLE IF NOT EXISTS reglas_descuento (
       codigo           text PRIMARY KEY,
       descripcion      text NOT NULL,

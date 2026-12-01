@@ -105,7 +105,7 @@ echo "Justification response: $justif_resp"
 justif_id="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["admisible"] is True; print(d["id"])' "$justif_resp")"
 
 # Aprobacion de la justificacion por Personal UGEL
-resolve_body='{"decision": "APROBADO"}'
+resolve_body='{"decision": "APROBADO", "motivo": "Constancia sintetica de verificacion I-3"}'
 resolve_resp="$(report_curl -H 'content-type: application/json' -d "$resolve_body" "$ENGINE_URL/api/v1/permissions/$justif_id/resolve")"
 echo "Resolve response: $resolve_resp"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["estado"] == "APROBADO"' "$resolve_resp"
