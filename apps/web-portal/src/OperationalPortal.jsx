@@ -83,7 +83,14 @@ function ConfirmDialog({ open, title, children, confirmLabel, onCancel, onConfir
   );
 }
 
+const HISTORY_LABELS = {
+  SUBMITTED: "Remitido", REPLAYED: "Reintento", OBSERVED: "Observado", RESUBMITTED: "Nueva versión remitida",
+};
+
 function nextAction({ closing, submission, reportVersion }) {
+  if (submission?.estado === "OBSERVADO") {
+    return "Personal observó el cierre. Corrija lo indicado, genere el Formato 01 actualizado y remita una nueva versión.";
+  }
   if (submission) return "Cierre remitido. Personal UGEL lo revisará.";
   if (closing?.sinDatos) return "Revise la carga de marcaciones: no hay datos de asistencia en el periodo.";
   if (closing?.pendientes > 0) {
@@ -171,6 +178,40 @@ function IncidencesPanel({ closing, onJustify, onJustified }) {
   );
 }
 
+/** specs/004 SR-6: every remitted version keeps its receipt; the history shows who acted and why. */
+function SubmissionRecord({ versions = [], history = [] }) {
+  return (
+    <section className="audit-history" aria-labelledby="versions-heading">
+      <h3 id="versions-heading">Versiones remitidas</h3>
+      {versions.length === 0 ? <p>No hay versiones registradas.</p> : (
+        <ol className="card-list">
+          {versions.map((v) => (
+            <li key={v.numero_version} className="item-card">
+              <div className="item-main"><strong>Versión {v.numero_version}</strong> · {formatLima(v.submitted_at)} (Lima)</div>
+              <div><code className="receipt-tag">{v.receipt}</code></div>
+              <div className="item-note wrap-anywhere">{v.version}</div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {history.length > 0 && (
+        <>
+          <h4>Historial</h4>
+          <ol>
+            {history.map((h, i) => (
+              <li key={h.id || i}>
+                <strong>{HISTORY_LABELS[h.action] ?? h.action}</strong> por {h.actor_id} ({h.actor_role})
+                {h.numero_version ? ` · versión ${h.numero_version}` : ""} · {formatLima(h.recorded_at)}
+                {h.motivo && <> · <span className="wrap-anywhere">Motivo: {h.motivo}</span></>}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function DirectorOperationalView({
   institution = "IE-001",
   period = "2026-11",
@@ -187,13 +228,24 @@ export function DirectorOperationalView({
   reportVersion,
   reportGeneratedAt,
   preview, onPreview, previewLoading, previewError,
+  versions = [],
+  onGenerate,
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const observed = submission?.estado === "OBSERVADO";
+  const editable = !submission || observed;
+  const sameAsObserved = observed && reportVersion === submission.version;
+  const canSubmit = Boolean(reportVersion && preview?.version === reportVersion && !sameAsObserved);
+  const submitLabel = observed ? "Remitir nueva versión" : "Remitir cierre mensual";
+  const [badgeClass, badgeLabel] = observed
+    ? ["badge-observed", "Observado"]
+    : submission ? ["badge-submitted", "Remitido"] : ["badge-draft", "Borrador"];
 
   async function handleConfirm() {
     setConfirmOpen(false);
-    if (submitting || !onSubmit || !reportVersion || preview?.version !== reportVersion) return;
+    if (submitting || !canSubmit || !onSubmit) return;
     setSubmitting(true);
     try {
       await onSubmit({ institution, period, version: reportVersion });
@@ -202,13 +254,21 @@ export function DirectorOperationalView({
     }
   }
 
+  async function generate() {
+    if (generating || !onGenerate) return;
+    setGenerating(true);
+    try {
+      await onGenerate();
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   return (
     <section className="portal-scope" aria-labelledby="director-heading">
       <div className="portal-header">
         <div>
-          <span className={`status-badge ${submission ? "badge-submitted" : "badge-draft"}`}>
-            {submission ? "Remitido" : "Borrador"}
-          </span>
+          <span className={`status-badge ${badgeClass}`}>{badgeLabel}</span>
           <h2 id="director-heading">Cierre mensual · {institution}</h2>
           <p className="portal-subtitle">Director de IE · Periodo {period}</p>
         </div>
@@ -228,8 +288,14 @@ export function DirectorOperationalView({
             <div className="loading-state" role="status">Cargando estado del cierre...</div>
           ) : (
             <>
-              <IncidencesPanel closing={closing} onJustify={submission ? undefined : onJustify} onJustified={onJustified} />
-              {submission ? (
+              <IncidencesPanel closing={closing} onJustify={editable ? onJustify : undefined} onJustified={onJustified} />
+              {observed && (
+                <div className="alert-box warning" role="alert">
+                  <strong>Observación de Personal UGEL (versión {submission.numero_version}):</strong>{" "}
+                  <span className="wrap-anywhere">{submission.observacion}</span>
+                </div>
+              )}
+              {submission && !observed && (
                 <div className="submission-receipt-card">
                   <div className="receipt-header">
                     <h3>Constancia de remisión</h3>
@@ -246,35 +312,41 @@ export function DirectorOperationalView({
                     <dd>{submission.submitted_by}</dd>
                     <dt>Fecha de confirmación:</dt>
                     <dd>{formatLima(submission.submitted_at)} (Lima)</dd>
+                    {submission.numero_version > 1 && <><dt>Número de versión:</dt><dd>{submission.numero_version}</dd></>}
                   </dl>
-
-                  {history && history.length > 0 && (
-                    <div className="audit-history">
-                      <h4>Historial de auditoría</h4>
-                      <ol>
-                        {history.map((h, i) => (
-                          <li key={h.id || i}>
-                            <strong>{h.action}</strong> · {h.actor_id} ({h.actor_role}) ·{" "}
-                            {formatLima(h.recorded_at)}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
                 </div>
-              ) : (
+              )}
+              {editable && (
                 <div className="draft-summary-card">
-                  <p>
-                    El reporte del periodo se encuentra en estado <strong>Borrador</strong>. Una vez
-                    remitido, Personal UGEL podrá acceder al consolidado para su revisión formal.
-                  </p>
+                  {observed ? (
+                    <p>
+                      Corrija lo observado y remita una <strong>nueva versión</strong>. La versión anterior y su
+                      constancia se conservan.
+                    </p>
+                  ) : (
+                    <p>
+                      El reporte del periodo se encuentra en estado <strong>Borrador</strong>. Una vez
+                      remitido, Personal UGEL podrá acceder al consolidado para su revisión formal.
+                    </p>
+                  )}
                   {reportVersion ? <dl className="receipt-details">
                     <dt>Versión de Formato 01</dt><dd className="wrap-anywhere">{reportVersion}</dd>
                     <dt>Generado</dt><dd>{formatLima(reportGeneratedAt)} (Lima)</dd>
                   </dl> : <p>No hay una versión disponible para remitir.</p>}
-                  {reportVersion && <button type="button" className="btn" onClick={onPreview} disabled={!onPreview || previewLoading}>
-                    {previewLoading ? "Cargando vista previa…" : "Ver contenido del reporte"}
-                  </button>}
+                  {sameAsObserved && (
+                    <p role="status">
+                      La versión disponible es la misma que se observó. Genere el Formato 01 actualizado después
+                      de corregir.
+                    </p>
+                  )}
+                  <div className="portal-actions">
+                    {onGenerate && <button type="button" className="btn" onClick={generate} disabled={generating}>
+                      {generating ? "Generando…" : "Generar Formato 01 actualizado"}
+                    </button>}
+                    {reportVersion && <button type="button" className="btn" onClick={onPreview} disabled={!onPreview || previewLoading}>
+                      {previewLoading ? "Cargando vista previa…" : "Ver contenido del reporte"}
+                    </button>}
+                  </div>
                   {previewError && <p role="alert">{previewError}</p>}
                   {preview?.version === reportVersion && preview?.content && (
                     <section aria-labelledby="report-preview-title">
@@ -286,25 +358,26 @@ export function DirectorOperationalView({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      disabled={submitting || !reportVersion || preview?.version !== reportVersion}
+                      disabled={submitting || !canSubmit}
                       onClick={() => setConfirmOpen(true)}
                     >
-                      {submitting ? "Remitiendo..." : "Remitir cierre mensual"}
+                      {submitting ? "Remitiendo..." : submitLabel}
                     </button>
                   </div>
                 </div>
               )}
+              {submission && <SubmissionRecord versions={versions} history={history} />}
             </>
           )}
         </>
       )}
 
-      <ConfirmDialog open={confirmOpen} title="Confirmar remisión de cierre mensual" confirmLabel="Confirmar remisión"
-        onCancel={() => setConfirmOpen(false)} onConfirm={handleConfirm}>
+      <ConfirmDialog open={confirmOpen} title={observed ? "Confirmar nueva versión" : "Confirmar remisión de cierre mensual"}
+        confirmLabel="Confirmar remisión" onCancel={() => setConfirmOpen(false)} onConfirm={handleConfirm}>
         <p>
-          ¿Está seguro de remitir el cierre mensual de <strong>{institution}</strong> para el periodo{" "}
-          <strong>{period}</strong>? El servidor guardará la versión, identidad y hora exacta. Esta acción
-          es definitiva y será visible para Personal UGEL.
+          ¿Está seguro de remitir {observed ? "una nueva versión del" : "el"} cierre mensual de <strong>{institution}</strong> para
+          el periodo <strong>{period}</strong>? El servidor guardará la versión, identidad y hora exacta, y será visible
+          para Personal UGEL.
         </p>
       </ConfirmDialog>
     </section>
@@ -383,10 +456,104 @@ function DecisionPanel({ item, onDecide, onClose }) {
   );
 }
 
+const TRACKING_LABELS = { NO_REMITIDO: "No remitido", REMITIDO: "Remitido", OBSERVADO: "Observado" };
+
+/** specs/004 SR-3: Personal returns a submitted close with a mandatory reason after confirming. */
+function ObservePanel({ item, onObserve, onClose }) {
+  const [reason, setReason] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function confirm() {
+    setConfirmOpen(false);
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onObserve(item, reason.trim());
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo registrar la observación.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="observe-heading" className="draft-summary-card">
+      <h3 id="observe-heading">Observar remisión · {item.institution}</h3>
+      <p>Versión {item.numero_version} · <code className="receipt-tag">{item.receipt}</code></p>
+      {error && <p role="alert">{error}</p>}
+      <form className="inline-form" onSubmit={(event) => { event.preventDefault(); setConfirmOpen(true); }}>
+        <label>
+          Motivo de la observación (lo verá el director)
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} required minLength={3} maxLength={500} rows={3} />
+        </label>
+        <div className="portal-actions">
+          <button type="submit" className="btn btn-primary" disabled={sending || reason.trim().length < 3}>
+            {sending ? "Registrando…" : "Observar remisión"}
+          </button>
+          <button type="button" className="btn" onClick={onClose} disabled={sending}>Volver al seguimiento</button>
+        </div>
+      </form>
+      <ConfirmDialog open={confirmOpen} title="Confirmar observación" confirmLabel="Confirmar observación"
+        onCancel={() => setConfirmOpen(false)} onConfirm={confirm}>
+        <p>
+          La remisión de <strong>{item.institution}</strong> pasará a <strong>Observado</strong> y el director deberá
+          remitir una nueva versión. La versión actual y su constancia se conservan.
+        </p>
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+function TrackingTable({ tracking, error, onStartObserve }) {
+  return (
+    <section aria-labelledby="tracking-heading">
+      <h3 id="tracking-heading">Seguimiento de cierres</h3>
+      <p className="portal-subtitle">Incluye las II.EE. con datos de asistencia o remisión en el periodo.</p>
+      {error ? <div className="alert-box error" role="alert">{error}</div> : tracking.length === 0 ? (
+        <div className="empty-state">No hay instituciones con datos ni remisiones en este periodo.</div>
+      ) : (
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de cierres (desplazable)">
+          <table className="portal-table" aria-label="Seguimiento de cierres">
+            <thead>
+              <tr><th>Institución</th><th>Estado</th><th>Versión</th><th>Última acción (Lima)</th><th>Acción</th></tr>
+            </thead>
+            <tbody>
+              {tracking.map((row) => (
+                <tr key={row.institution}>
+                  <td><strong>{row.institution}</strong></td>
+                  <td>
+                    {TRACKING_LABELS[row.estado] ?? row.estado}
+                    {row.observacion && <div className="item-note wrap-anywhere">{row.observacion}</div>}
+                  </td>
+                  <td>{row.numero_version ? `v${row.numero_version}` : "—"}</td>
+                  <td>{row.last_action_at ? formatLima(row.last_action_at) : "—"}</td>
+                  <td>
+                    {row.estado === "REMITIDO" && onStartObserve
+                      ? <button type="button" className="btn" onClick={() => onStartObserve(row)}>Observar</button>
+                      : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function PersonalOperationalView({
   period = "2026-11",
   submissions = [],
   pending = [],
+  tracking = [],
+  trackingError = null,
+  observing = null,
+  onStartObserve,
+  onObserve,
   selected = null,
   loading = false,
   error = null,
@@ -420,10 +587,13 @@ export function PersonalOperationalView({
 
           {loading ? (
             <div className="loading-state" role="status">Cargando bandeja de remisiones...</div>
+          ) : observing ? (
+            <ObservePanel key={observing.institution} item={observing} onObserve={onObserve} onClose={() => onStartObserve?.(null)} />
           ) : selected ? (
             <DecisionPanel key={selected.id} item={selected} onDecide={onDecide} onClose={() => onSelect?.(null)} />
           ) : (
             <>
+              <TrackingTable tracking={tracking} error={trackingError} onStartObserve={onObserve ? (onStartObserve ?? (() => {})) : undefined} />
               <section aria-labelledby="pending-heading">
                 <h3 id="pending-heading">Justificaciones pendientes</h3>
                 {pending.length === 0 ? (
@@ -551,6 +721,7 @@ function AuthenticatedPortal({ session, onExit }) {
   const [previewState, setPreviewState] = useState(null);
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [observing, setObserving] = useState(null);
   const auth = { Authorization: `Bearer ${token}` };
 
   useEffect(() => {
@@ -565,19 +736,26 @@ function AuthenticatedPortal({ session, onExit }) {
         await fetch(`${ENGINE_BASE}/api/v1/incidences/${encodeURIComponent(institution)}/month/${encodeURIComponent(period)}`, { signal, headers: auth }),
         "No se pudieron consultar las incidencias del periodo.",
       );
-      if (!data.submission) {
+      if (!data.submission || data.submission.estado === "OBSERVADO") {
         const { report } = await readJson(await fetch(`${url}/version`, { signal, headers: auth }), "No se pudo consultar la versión de Formato 01.");
         return { ...data, report, closing };
       }
       return { ...data, closing };
     }
     async function loadPersonal() {
-      const [submissions, pending] = await Promise.all([
+      const [submissions, pending, tracking] = await Promise.all([
         fetch(`${base}?period=${encodeURIComponent(period)}`, { signal, headers: auth }).then((r) => readJson(r, "No se pudo consultar la bandeja.")),
         fetch(`${ENGINE_BASE}/api/v1/justifications/pending?periodo=${encodeURIComponent(period)}`, { signal, headers: auth })
           .then((r) => readJson(r, "No se pudieron consultar las justificaciones pendientes.")),
+        // A tracking failure is shown in its own table and does not hide the inbox.
+        fetch(`${base}/tracking?period=${encodeURIComponent(period)}`, { signal, headers: auth })
+          .then((r) => readJson(r, "No se pudo consultar el seguimiento de cierres."))
+          .catch((failure) => {
+            if (signal.aborted) throw failure;
+            return { error: failure.message };
+          }),
       ]);
-      return { submissions, pending };
+      return { submissions, pending, tracking: tracking?.institutions, trackingError: tracking?.error ?? null };
     }
     (isDirector ? loadDirector() : loadPersonal())
       .then((data) => { if (!signal.aborted) setResult({ period, refresh, data }); })
@@ -612,12 +790,50 @@ function AuthenticatedPortal({ session, onExit }) {
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify(draft),
       });
-      if (response.status === 409) throw new Error("La versión no se pudo remitir. Vuelva a consultar el periodo.");
+      if (response.status === 409) {
+        setRefresh((count) => count + 1);
+        throw new Error("La versión no se pudo remitir: el cierre cambió o la versión ya fue observada. Se actualizó el periodo.");
+      }
       await readJson(response, "No se pudo remitir el cierre.");
       setRefresh((count) => count + 1);
     } catch (failure) {
       setSubmissionError({ period, message: failure.message });
     }
+  }
+
+  /** Generates and stores the current Formato 01 so the director can preview and remit it. */
+  async function generateReport() {
+    setSubmissionError(null);
+    try {
+      const url = `${API_BASE}/api/v1/reports/${encodeURIComponent(institution)}/${encodeURIComponent(period)}/format01/export`;
+      const response = await fetch(url, { headers: auth });
+      if (response.status === 403) throw new ForbiddenError("No tiene permiso para generar este reporte.");
+      if (!response.ok) throw new Error("No se pudo generar el Formato 01.");
+      setPreviewState(null);
+      setRefresh((count) => count + 1);
+    } catch (failure) {
+      setSubmissionError({ period, message: failure.message });
+    }
+  }
+
+  async function observe(item, motivo) {
+    const url = `${API_BASE}/api/v1/submissions/monthly/${encodeURIComponent(item.institution)}/${encodeURIComponent(period)}/observation`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ motivo, numero_version: item.numero_version }),
+    });
+    if (response.status === 409) {
+      // The panel closes, so the reason goes to the page notice instead of the unmounted form.
+      setObserving(null);
+      setNotice(`No se registró la observación de ${item.institution}: la remisión cambió de estado o de versión. El seguimiento se actualizó.`);
+      setRefresh((count) => count + 1);
+      return;
+    }
+    await readJson(response, "No se pudo registrar la observación.");
+    setNotice(`Remisión de ${item.institution} observada. El director deberá remitir una nueva versión.`);
+    setObserving(null);
+    setRefresh((count) => count + 1);
   }
 
   async function justify(incidence, motivo) {
@@ -653,6 +869,7 @@ function AuthenticatedPortal({ session, onExit }) {
   function changePeriod(next) {
     setPreviewState(null);
     setSelected(null);
+    setObserving(null);
     setNotice(null);
     setPeriod(next);
   }
@@ -667,6 +884,7 @@ function AuthenticatedPortal({ session, onExit }) {
           forbidden={Boolean(current?.forbidden)}
           error={current?.forbidden ? null : current?.error ?? (submissionError?.period === period ? submissionError.message : null)}
           submission={current?.data?.submission} history={current?.data?.history} closing={current?.data?.closing}
+          versions={Array.isArray(current?.data?.versions) ? current.data.versions : []} onGenerate={generateReport}
           reportVersion={availableVersion} reportGeneratedAt={current?.data?.report?.generatedAt}
           preview={preview?.data} previewError={preview?.error} previewLoading={preview?.loading}
           onPreview={availableVersion ? () => loadPreview(availableVersion) : undefined}
@@ -677,6 +895,8 @@ function AuthenticatedPortal({ session, onExit }) {
           error={current?.forbidden ? null : current?.error} notice={notice}
           submissions={Array.isArray(current?.data?.submissions) ? current.data.submissions : []}
           pending={Array.isArray(current?.data?.pending) ? current.data.pending : []}
+          tracking={Array.isArray(current?.data?.tracking) ? current.data.tracking : []} trackingError={current?.data?.trackingError}
+          observing={observing} onStartObserve={(row) => { setNotice(null); setObserving(row); }} onObserve={observe}
           selected={selected} onSelect={(item) => { setNotice(null); setSelected(item); }} onDecide={decide}
           onPeriodChange={changePeriod} onRefresh={() => setRefresh((count) => count + 1)} />
       )}

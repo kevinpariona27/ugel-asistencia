@@ -455,3 +455,16 @@ tbody tr:nth-child(even) { background: #f7f9fc; }
   .receipt-details { grid-template-columns: 1fr; }
   .receipt-header { flex-direction: column; align-items: flex-start; }
 }
+
+/* specs/004 (R2): observed close */
+.badge-observed {
+  background: #fde8d7;
+  color: #8a3b00;
+  border: 1px solid #f5c39a;
+}
+
+.alert-box.warning {
+  background: #fff8e6;
+  color: #6b4a00;
+  border: 1px solid #f0d48a;
+}

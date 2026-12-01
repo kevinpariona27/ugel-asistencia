@@ -46,7 +46,11 @@ export interface ReporteGenerado {
 
 export async function ensureSchema(): Promise<void> {
   const p = getPool();
+  // One multi-statement query runs as a single implicit transaction; the advisory lock serializes
+  // concurrent service starts so the specs/004 ALTERs and backfill never race each other.
   await p.query(`
+    SELECT pg_advisory_xact_lock(55004);
+
     CREATE TABLE IF NOT EXISTS proy_consolidado (
       ie_id text NOT NULL,
       fecha date NOT NULL,
@@ -102,6 +106,31 @@ export async function ensureSchema(): Promise<void> {
       actor_role text NOT NULL,
       recorded_at timestamptz NOT NULL DEFAULT now()
     );
+
+    -- specs/004 (R2): additive columns; existing closes stay REMITIDO as version 1.
+    ALTER TABLE remisiones_mensuales
+      ADD COLUMN IF NOT EXISTS estado text NOT NULL DEFAULT 'REMITIDO' CHECK (estado IN ('REMITIDO', 'OBSERVADO')),
+      ADD COLUMN IF NOT EXISTS numero_version int NOT NULL DEFAULT 1,
+      ADD COLUMN IF NOT EXISTS observacion text;
+    ALTER TABLE remisiones_historial
+      ADD COLUMN IF NOT EXISTS motivo text,
+      ADD COLUMN IF NOT EXISTS numero_version int;
+
+    CREATE TABLE IF NOT EXISTS remisiones_versiones (
+      id serial PRIMARY KEY,
+      submission_id int NOT NULL REFERENCES remisiones_mensuales(id) ON DELETE CASCADE,
+      numero_version int NOT NULL,
+      version text NOT NULL,
+      receipt text NOT NULL UNIQUE,
+      submitted_by text NOT NULL,
+      submitted_at timestamptz NOT NULL,
+      UNIQUE (submission_id, numero_version)
+    );
+    INSERT INTO remisiones_versiones (submission_id, numero_version, version, receipt, submitted_by, submitted_at)
+      SELECT m.id, 1, m.version, m.receipt, m.submitted_by, m.submitted_at
+      FROM remisiones_mensuales m
+      WHERE NOT EXISTS (SELECT 1 FROM remisiones_versiones v WHERE v.submission_id = m.id)
+      ON CONFLICT DO NOTHING;
 
     CREATE TABLE IF NOT EXISTS auditoria_accesos (
       id serial PRIMARY KEY,
