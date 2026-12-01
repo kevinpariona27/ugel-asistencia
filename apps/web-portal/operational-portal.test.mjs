@@ -21,7 +21,9 @@ test("DirectorOperationalView renders draft state with confirmation modal and su
     assert.match(html, /Borrador/);
     assert.match(html, /Versión de Formato 01/);
     assert.match(html, /&lt;script&gt;Synthetic&lt;\/script&gt;/);
-    assert.doesNotMatch(html, /<button[^>]*disabled[^>]*>Remitir cierre mensual/);
+    // specs/005 SR-3: without the sworn statement accepted, remitting stays disabled.
+    assert.match(html, /<button[^>]*disabled[^>]*>Remitir cierre mensual/);
+    assert.match(html, /No se pudo cargar la declaración jurada/);
     assert.match(html, /Remitir cierre mensual/);
     assert.match(html, /Confirmar remisión/);
     assert.doesNotMatch(html, /Datos sintéticos · Solo lectura/);

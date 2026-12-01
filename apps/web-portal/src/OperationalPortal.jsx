@@ -250,7 +250,8 @@ export function DirectorOperationalView({
   const observed = submission?.estado === "OBSERVADO";
   const editable = !submission || observed;
   const sameAsObserved = observed && reportVersion === submission.version;
-  const canSubmit = Boolean(reportVersion && preview?.version === reportVersion && !sameAsObserved && (!declaracion || accepted));
+  // specs/005 SR-3: the server rejects a remission without the sworn statement, so it is always required here.
+  const canSubmit = Boolean(reportVersion && preview?.version === reportVersion && !sameAsObserved && declaracion && accepted);
   const currentVersion = submission ? versions.find((v) => v.numero_version === submission.numero_version) : null;
   const submitLabel = observed ? "Remitir nueva versión" : "Remitir cierre mensual";
   const [badgeClass, badgeLabel] = observed
@@ -375,11 +376,13 @@ export function DirectorOperationalView({
                       <pre tabIndex={0} aria-labelledby="report-preview-title" className="report-preview">{preview.content}</pre>
                     </section>
                   )}
-                  {declaracion && (
+                  {declaracion ? (
                     <label className="sworn-statement">
                       <input type="checkbox" checked={accepted} required onChange={(event) => setAccepted(event.target.checked)} />
                       <span><strong>Declaración jurada:</strong> {declaracion}</span>
                     </label>
+                  ) : (
+                    <p role="status">No se pudo cargar la declaración jurada; actualice el periodo para poder remitir.</p>
                   )}
                   <div className="portal-actions">
                     <button
