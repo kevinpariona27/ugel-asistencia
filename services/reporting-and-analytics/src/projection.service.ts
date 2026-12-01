@@ -9,6 +9,7 @@ import {
   ROUTING_CONSOLIDATED,
   ROUTING_INCIDENCE,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool } from "./db";
 import { CacheService } from "./cache.service";
 
@@ -21,12 +22,19 @@ export class ProjectionService implements OnModuleInit, OnModuleDestroy {
 
   constructor(@Inject(CacheService) private readonly cacheService: CacheService) {}
 
+  /** IE each socket may receive; null means every IE (UGEL roles). Unknown sockets receive nothing. */
+  private static readonly clientScope = new WeakMap<object, string | null>();
+
+  static setClientScope(client: WebSocket, institution: string | null): void {
+    ProjectionService.clientScope.set(client, institution);
+  }
+
   static attachWss(wss: WebSocketServer): void {
     ProjectionService.wss = wss;
   }
 
   async onModuleInit() {
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,
@@ -103,7 +111,10 @@ export class ProjectionService implements OnModuleInit, OnModuleDestroy {
 
   static broadcast(payload: unknown): void {
     const data = JSON.stringify({ type: "consolidated", payload });
+    const ieId = (payload as { payload?: { ieId?: unknown } } | undefined)?.payload?.ieId;
     for (const client of ProjectionService.wss?.clients ?? []) {
+      const scope = ProjectionService.clientScope.get(client);
+      if (scope === undefined || (scope !== null && scope !== ieId)) continue;
       if ((client as WebSocket).readyState === 1) {
         (client as WebSocket).send(data);
       }

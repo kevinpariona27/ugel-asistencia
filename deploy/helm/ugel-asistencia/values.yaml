@@ -15,7 +15,8 @@ postgres:
   port: 5432
   database: ugel_attendance
   user: ugel_user
-  password: ugel_secure_password_2026
+  # password: vacío = se conserva el del clúster o se genera uno aleatorio (ver templates/secret.yaml).
+  password: ""
   resources:
     limits:
       memory: 256Mi
@@ -31,7 +32,7 @@ rabbitmq:
   amqpPort: 5672
   mgmtPort: 15672
   user: ugel_guest
-  password: ugel_guest_password
+  password: ""
   resources:
     limits:
       memory: 256Mi
@@ -40,12 +41,16 @@ rabbitmq:
       memory: 128Mi
       cpu: 50m
 
-# Secretos de autenticación (JWT de usuarios y token entre servicios).
+# Secretos de autenticación: JWT de usuarios y un token dedicado por llamada interna
+# (gateway → directorio para consentimiento; engine → directorio para la réplica).
 # Vacíos = se conserva el valor existente en el clúster o se genera uno aleatorio (48 caracteres).
 # Para fijarlos, páselos con --set auth.jwtSecret=... o un archivo de valores fuera del repositorio.
 auth:
   jwtSecret: ""
-  serviceToken: ""
+  consentServiceToken: ""
+  replicaServiceToken: ""
+  alertsServiceToken: ""
+  deviceServiceToken: ""
 
 # Microservicios del dominio
 services:

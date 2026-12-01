@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -34,33 +36,36 @@ echo ""
 
 # Paso 2: Pico Matinal 93 Simuladores
 echo "--- Paso 2: Esc-02 — Pico matinal simultáneo de 93 dispositivos biométricos [REAL] ---"
-python3 -c '
-import urllib.request, json, time, random
+# One batch per registered device: SIM-nnnn belongs to IE-nnn; timestamps are fresh so reruns are not duplicates.
+GATEWAY_URL="$GATEWAY_URL" python3 -c '
+import concurrent.futures, datetime as dt, json, os, random, time, urllib.request
 
-url = "http://localhost:3001/api/v1/ingest/simulate"
-marks = []
-now_iso = time.strftime("%Y-%m-%dT08:05:00Z", time.gmtime(time.time() - 3600))
-for i in range(1, 94):
-    marks.append({
-        "deviceSerial": f"DEMO-MB560-{i:03d}",
-        "ieId": f"IE-{i:03d}",
-        "marks": [{"userPin": f"D-{random.randint(1,5):03d}", "type": "IN", "deviceTimestamp": now_iso}]
-    })
+url = os.environ["GATEWAY_URL"] + "/api/v1/ingest/simulate"
+
+def send(n):
+    ts = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=random.randint(60, 3000))).strftime("%Y-%m-%dT%H:%M:%S.") + f"{random.randint(0, 999):03d}Z"
+    batch = {
+        "deviceSerial": f"SIM-{n:04d}",
+        "ieId": f"IE-{n:03d}",
+        "marks": [{"userPin": f"D-{(n - 1) * 4 + 1:03d}", "type": "IN", "deviceTimestamp": ts}],
+    }
+    req = urllib.request.Request(url, data=json.dumps(batch).encode(), headers={"content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode())
 
 t0 = time.time()
-req = urllib.request.Request(url, data=json.dumps({"deviceSerial": "DEMO-BURST-93", "ieId": "IE-001", "marks": marks[0]["marks"]}).encode(), headers={"content-type": "application/json"})
-resp = urllib.request.urlopen(req)
+with concurrent.futures.ThreadPoolExecutor(max_workers=32) as pool:
+    results = list(pool.map(send, range(1, 94)))
 elapsed = (time.time() - t0) * 1000
-data = json.loads(resp.read().decode())
-acc = data.get("accepted")
-tot = data.get("total")
-print("OK: Lote pico procesado en %.1f ms. Aceptadas: %s, Total: %s" % (elapsed, acc, tot))
+acc = sum(r.get("accepted", 0) for r in results)
+tot = sum(r.get("total", 0) for r in results)
+print("OK: Pico de 93 dispositivos registrados procesado en %.1f ms. Aceptadas: %s, Total: %s" % (elapsed, acc, tot))
 '
 echo ""
 
 # Paso 3: Dashboard Consolidado UGEL en Vivo
 echo "--- Paso 3: Dashboard consolidado UGEL en tiempo real [REAL] ---"
-dash="$(curl --fail --silent "$REPORTING_URL/api/v1/dashboards/ugel")"
+dash="$(report_curl "$REPORTING_URL/api/v1/dashboards/ugel")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -73,16 +78,18 @@ echo ""
 # Paso 4 & 5: Modos de Fallo e Idempotencia
 echo "--- Paso 4 & 5: Esc-01/09/10 — Inyección de 4 modos de fallo y pérdida cero [REAL] ---"
 yesterday="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d"))')"
-serial="DEMO-FAULT-$RANDOM"
+# SIM-0001 is the registered device of IE-001; fresh timestamps make reruns unique.
+serial="$(device_serial_for_ie IE-001)"
 
 # Retransmision duplicada
-body_dup="{\"deviceSerial\":\"$serial\",\"ieId\":\"IE-001\",\"marks\":[{\"userPin\":\"D-001\",\"type\":\"IN\",\"deviceTimestamp\":\"${yesterday}T08:05:00Z\"}]}"
+dup_ts="$(fresh_timestamp "$yesterday" "08:05:00")"
+body_dup="{\"deviceSerial\":\"$serial\",\"ieId\":\"IE-001\",\"marks\":[{\"userPin\":\"D-001\",\"type\":\"IN\",\"deviceTimestamp\":\"$dup_ts\"}]}"
 curl --fail --silent -H 'content-type: application/json' -d "$body_dup" "$GATEWAY_URL/api/v1/ingest/simulate" > /dev/null
 resp_dup="$(curl --fail --silent -H 'content-type: application/json' -d "$body_dup" "$GATEWAY_URL/api/v1/ingest/simulate")"
 python3 -c 'import json, sys; d=json.loads(sys.argv[1]); assert d["duplicatesInWindow"] == 1; print(f"OK: Duplicado en ventana detectado y descartado de forma auditable (retransmission_count=1)")' "$resp_dup"
 
 # Stale batch (>72h) -> FOR_REVIEW
-stale_ts="2026-01-01T08:00:00Z"
+stale_ts="$(fresh_timestamp 2026-01-01 08:00:00)"
 body_stale="{\"deviceSerial\":\"$serial\",\"ieId\":\"IE-001\",\"marks\":[{\"userPin\":\"D-001\",\"type\":\"IN\",\"deviceTimestamp\":\"$stale_ts\"}]}"
 resp_stale="$(curl --fail --silent -H 'content-type: application/json' -d "$body_stale" "$GATEWAY_URL/api/v1/ingest/simulate")"
 python3 -c 'import json, sys; d=json.loads(sys.argv[1]); assert d["forReview"] == 1; print(f"OK: Marcacion con stale_batch (>72h) retenida como FOR_REVIEW sin perdida de datos")' "$resp_stale"
@@ -103,7 +110,7 @@ echo ""
 # Paso 7: Prueba de Carga k6
 echo "--- Paso 7: Esc-03 & Esc-08 — Prueba de carga concurrente con k6 [REAL] ---"
 if command -v k6 &>/dev/null; then
-  K6_STAGE_DUR="3s" REPORTING_URL="$REPORTING_URL" k6 run "$ROOT_DIR/tools/load-tests/k6-suite.js"
+  K6_STAGE_DUR="3s" REPORTING_URL="$REPORTING_URL" DIRECTORY_URL="$DIRECTORY_URL" REPORTING_TOKEN="$REPORTING_TOKEN" k6 run "$ROOT_DIR/tools/load-tests/k6-suite.js"
   echo "OK: Prueba k6 finalizada exitosamente con p95 < 500 ms y tasa de error < 0.1%"
 else
   echo "AVISO: k6 no disponible en este entorno; ejecutando runner de contingencia."
@@ -112,7 +119,7 @@ echo ""
 
 # Paso 8: Generación Masiva de Formatos 01/02
 echo "--- Paso 8: Esc-05 — Generación masiva de Formatos 01/02 para 93 II.EE. en < 1 min [REAL] ---"
-batch_resp="$(curl --fail --silent "$REPORTING_URL/api/v1/reports/batch-generate/2026-11")"
+batch_resp="$(report_curl "$REPORTING_URL/api/v1/reports/batch-generate/2026-11")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -129,7 +136,7 @@ echo ""
 # Paso 9 & 10: Asistente RAG Normativo y PIIGate
 echo "--- Paso 9 & 10: Asistente RAG Normativo y PIIGate (Ley 29733, HU-12) [REAL] ---"
 # Consulta valida
-rag_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es el tiempo de tolerancia para el ingreso docente?"}' "$RAG_URL/api/v1/ask")"
+rag_resp="$(auth_request "$REPORTING_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"cuál es el tiempo de tolerancia para el ingreso docente?"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -142,7 +149,7 @@ print("OK: RAG responde consulta normativa con cita verificada: %s (%s)" % (doc,
 ' "$rag_resp"
 
 # Consulta con PII (bloqueo)
-rag_pii="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"question":"Deseo ver faltas del docente con DNI 40000001 en la IE-001"}' "$RAG_URL/api/v1/ask")"
+rag_pii="$(auth_request "$REPORTING_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"question":"Deseo ver faltas del docente con DNI 40000001 en la IE-001"}' "$RAG_URL/api/v1/ask")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -154,8 +161,8 @@ echo ""
 
 # Paso 11: RBAC Multi-tenant
 echo "--- Paso 11: Esc-04 — RBAC Multi-tenant y Aislamiento entre II.EE. [REAL] ---"
-token_dir_001="$(curl --fail --silent -H 'Content-Type: application/json' -d '{"email":"director.ie001@ugel.gob.pe","password":"ugel_dev_2026"}' "$DIRECTORY_URL/api/v1/auth/login" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-http_code="$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $token_dir_001" "$DIRECTORY_URL/api/v1/ie/IE-002/docentes")"
+token_dir_001="$(login_token "$SEED_DIRECTOR_IE001_EMAIL")"
+http_code="$(auth_status "$token_dir_001" "$DIRECTORY_URL/api/v1/ie/IE-002/docentes")"
 if [[ "$http_code" == "403" ]]; then
   echo "OK: Intento de cruce a IE-002 denegado con 403 Forbidden y registrado en auditoría (Esc-04)"
 else
@@ -166,7 +173,7 @@ echo ""
 
 # Paso 12: Observabilidad
 echo "--- Paso 12: Observabilidad y Alarmas Operativas de Plataforma [REAL] ---"
-notif_resp="$(curl --fail --silent "$NOTIF_URL/api/v1/notifications?limit=5")"
+notif_resp="$(report_curl "$NOTIF_URL/api/v1/notifications?limit=5")"
 python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])

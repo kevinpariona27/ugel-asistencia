@@ -1,0 +1,93 @@
+# Local SDD acceptance only. Use a new Compose project with synthetic data.
+x-b01-app: &b01-app
+  volumes: !override
+    - b01-workspace:/workspace:ro
+  depends_on:
+    b01-install:
+      condition: service_completed_successfully
+
+x-b01-environment: &b01-environment
+  NODE_ENV: development
+  OTEL_SDK_DISABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:4318
+  RABBITMQ_URL: amqp://ugel:ugel_dev_only@rabbitmq:5672
+  JWT_SECRET: ${B01_JWT_SECRET:-}
+
+services:
+  b01-install:
+    image: node:22-alpine
+    working_dir: /workspace
+    command:
+      - sh
+      - -ec
+      - |
+        set -o pipefail
+        tar -C /source --exclude=node_modules --exclude=dist --exclude=.env\* --exclude=__pycache__ -cf - \
+          package.json pnpm-lock.yaml pnpm-workspace.yaml packages services tools apps | tar -xf -
+        corepack enable
+        pnpm install --frozen-lockfile
+    volumes:
+      - .:/source:ro
+      - b01-workspace:/workspace
+
+  postgres:
+    environment:
+      POSTGRES_USER: ugel
+      POSTGRES_PASSWORD: ugel_dev_only
+    ports: !reset []
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ugel"]
+
+  rabbitmq:
+    ports: !reset []
+
+  biometric-gateway:
+    <<: *b01-app
+    command: ["sh", "-ec", "corepack enable && pnpm --filter @ugel/biometric-gateway start"]
+    environment:
+      <<: *b01-environment
+      JWT_SECRET: ""
+      DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/gateway
+      DIRECTORY_URL: http://institution-directory:3003
+      CONSENT_SERVICE_TOKEN: ${B01_CONSENT_SERVICE_TOKEN:-}
+      DEVICE_SERVICE_TOKEN: ${B01_DEVICE_SERVICE_TOKEN:-}
+    ports: !override
+      - "127.0.0.1:${PORT_GATEWAY:-3001}:3001"
+
+  attendance-engine:
+    <<: *b01-app
+    command: ["sh", "-ec", "corepack enable && pnpm --filter @ugel/attendance-engine start"]
+    environment:
+      <<: *b01-environment
+      DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/engine
+      DIRECTORY_URL: http://institution-directory:3003
+      REPLICA_SERVICE_TOKEN: ${B01_REPLICA_SERVICE_TOKEN:-}
+      ENABLE_TEST_HOOKS: ${B01_TEST_HOOKS:-false}
+    ports: !override
+      - "127.0.0.1:${PORT_ENGINE:-3002}:3002"
+
+  institution-directory:
+    <<: *b01-app
+    command: ["sh", "-ec", "corepack enable && pnpm --filter @ugel/institution-directory start"]
+    environment:
+      <<: *b01-environment
+      DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/directory
+      DEMO_ACCOUNT_SCRYPT_HASH: ${B01_DEMO_ACCOUNT_HASH:-}
+      ENABLE_SYNTHETIC_CONSENT_SEED: "true"
+      REPLICA_SERVICE_TOKEN: ${B01_REPLICA_SERVICE_TOKEN:-}
+      CONSENT_SERVICE_TOKEN: ${B01_CONSENT_SERVICE_TOKEN:-}
+      DEVICE_SERVICE_TOKEN: ${B01_DEVICE_SERVICE_TOKEN:-}
+    ports: !override
+      - "127.0.0.1:${PORT_DIRECTORY:-3003}:3003"
+
+  reporting:
+    <<: *b01-app
+    command: ["sh", "-ec", "corepack enable && pnpm --filter @ugel/reporting-and-analytics start"]
+    environment:
+      <<: *b01-environment
+      DATABASE_URL: postgres://ugel:ugel_dev_only@postgres:5432/reporting
+    ports: !override
+      - "127.0.0.1:${PORT_REPORTING:-3004}:3004"
+
+volumes:
+  b01-workspace:

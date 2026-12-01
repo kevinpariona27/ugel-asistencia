@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -11,7 +13,7 @@ REPORTING_URL="${REPORTING_URL:-http://localhost:3004}"
 # 1. Esc-05: Generación masiva de Formatos 01/02 para 93 II.EE. en < 1 min (QA-05)
 echo "--- 1. Esc-05: Generación de 93 pares de Formatos 01/02 en < 1 minuto ---"
 periodo="$(python3 -c 'import datetime as dt; print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"))')"
-resp="$(curl --fail --silent "$REPORTING_URL/api/v1/reports/batch-generate/$periodo")"
+resp="$(report_curl "$REPORTING_URL/api/v1/reports/batch-generate/$periodo")"
 echo "Batch response: $resp"
 python3 -c '
 import json, sys

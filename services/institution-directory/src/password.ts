@@ -32,3 +32,10 @@ export function safeEqual(a: string, b: string): boolean {
   }
   return timingSafeEqual(left, right);
 }
+
+/** True when the value has the current `scrypt$<salt>$<hash>` shape (does not check the password). */
+export function isCurrentPasswordHash(stored: string): boolean {
+  const parts = stored.split("$");
+  if (parts.length !== 3 || parts[0] !== PREFIX) return false;
+  return Buffer.from(parts[1], "base64url").length > 0 && Buffer.from(parts[2], "base64url").length === KEY_LENGTH;
+}

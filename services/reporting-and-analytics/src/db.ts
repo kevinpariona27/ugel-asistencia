@@ -1,11 +1,12 @@
 import { Pool } from "pg";
+import { readRequiredUrl } from "@ugel/contracts";
 
 /** BD propia de reporting (ADR-003). CQRS-lite de lectura y reportes normativos (I-5). */
 let pool: Pool | undefined;
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }
@@ -80,6 +81,39 @@ export async function ensureSchema(): Promise<void> {
       contenido text,
       generado_por text NOT NULL DEFAULT 'SISTEMA',
       generado_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS remisiones_mensuales (
+      id serial PRIMARY KEY,
+      institution text NOT NULL,
+      period text NOT NULL,
+      version text NOT NULL,
+      submitted_by text NOT NULL,
+      submitted_at timestamptz NOT NULL,
+      receipt text NOT NULL,
+      UNIQUE (institution, period)
+    );
+
+    CREATE TABLE IF NOT EXISTS remisiones_historial (
+      id serial PRIMARY KEY,
+      submission_id int NOT NULL REFERENCES remisiones_mensuales(id) ON DELETE CASCADE,
+      action text NOT NULL,
+      actor_id text NOT NULL,
+      actor_role text NOT NULL,
+      recorded_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS auditoria_accesos (
+      id serial PRIMARY KEY,
+      user_id integer,
+      user_email text,
+      rol text,
+      action text NOT NULL,
+      resource text NOT NULL,
+      target_ie text,
+      granted boolean NOT NULL,
+      reason text,
+      created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
 }

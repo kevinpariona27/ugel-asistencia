@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { Pool } from "pg";
 import { getPool } from "./db";
 
 export interface MonthlyDiscountSummary {
@@ -27,6 +28,12 @@ export interface MonthlyDiscountSummary {
 
 @Injectable()
 export class DiscountEngine {
+  constructor(private readonly pool?: Pool) {}
+
+  private getDb(): Pool {
+    return this.pool ?? getPool();
+  }
+
   /**
    * Liquida los descuentos del mes por docente e IE según R.S.G. N° 326-2017-MINEDU.
    * Aplica solo sobre incidencias RESUELTAS y no justificadas.
@@ -36,7 +43,7 @@ export class DiscountEngine {
     ieId: string,
     docentePin: string,
   ): Promise<MonthlyDiscountSummary> {
-    const pool = getPool();
+    const pool = this.getDb();
 
     // 1. Obtiene remuneración del docente
     const docRes = await pool.query(

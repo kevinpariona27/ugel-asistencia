@@ -1,5 +1,6 @@
 import { Pool } from "pg";
-import { hashPassword } from "./password";
+import { readRequiredUrl } from "@ugel/contracts";
+import { hashPassword, isCurrentPasswordHash } from "./password";
 
 /** BD propia de directory (ADR-003). */
 let pool: Pool | undefined;
@@ -10,7 +11,7 @@ export interface Queryable {
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }
@@ -157,6 +158,22 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     );
   `);
 
+  // Failed-login attempts used by the account lockout (SR-2)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS login_intentos (
+      email text NOT NULL,
+      intento_at timestamptz NOT NULL DEFAULT now()
+    );
+  `);
+  await p.query(`CREATE INDEX IF NOT EXISTS idx_login_intentos_email_at ON login_intentos (email, intento_at);`);
+  // Fixed-duration lock set when the 5th failure lands inside the window (SR-2)
+  await p.query(`
+    CREATE TABLE IF NOT EXISTS login_bloqueos (
+      email text PRIMARY KEY,
+      bloqueado_hasta timestamptz NOT NULL
+    );
+  `);
+
   // 3. Consentimientos (Ley 29733 / RF-17)
   await p.query(`
     CREATE TABLE IF NOT EXISTS consentimientos (
@@ -221,23 +238,40 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
     ON CONFLICT (codigo) DO NOTHING;
   `);
 
-  // 7. Seed de Dispositivos (1 por IE)
+  // 7. Seed de Dispositivos: catalogo sintetico SIM-0001..SIM-0093, un dispositivo por IE-001..IE-093 (SR-3).
+  // IE-006..IE-093 son II.EE. sinteticas que el simulador usa; IE-001..IE-005 ya se sembraron arriba.
   await p.query(`
-    INSERT INTO dispositivos (serial, ie_codigo, modelo, firmware, estado) VALUES
-      ('SIM-0001', 'IE-001', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0002', 'IE-002', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0003', 'IE-003', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0004', 'IE-004', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO'),
-      ('SIM-0005', 'IE-005', 'MB560-VL', 'v1.0.0-synthetic', 'OPERATIVO')
+    INSERT INTO ii_ee (codigo, nombre, nivel, modalidad, unidad_costeo)
+    SELECT 'IE-' || lpad(n::text, 3, '0'),
+           'IE Sintetica ' || lpad(n::text, 3, '0'),
+           CASE WHEN n % 2 = 1 THEN 'PRIMARIA' ELSE 'SECUNDARIA' END,
+           'EBR',
+           'UGEL-HUAMANGA'
+    FROM generate_series(6, 93) AS n
+    ON CONFLICT DO NOTHING;
+  `);
+  await p.query(`
+    INSERT INTO dispositivos (serial, ie_codigo, modelo, firmware, estado)
+    SELECT 'SIM-' || lpad(n::text, 4, '0'),
+           'IE-' || lpad(n::text, 3, '0'),
+           'MB560-VL',
+           'v1.0.0-synthetic',
+           'OPERATIVO'
+    FROM generate_series(1, 93) AS n
     ON CONFLICT (serial) DO NOTHING;
   `);
 
-  // 8. Seed de Usuarios sintéticos para RBAC (Esc-04)
-  // La contraseña sale de SEED_USER_PASSWORD y se guarda como hash scrypt.
-  // Sin SEED_USER_PASSWORD no se siembran usuarios. Un hash scrypt existente nunca se sobrescribe;
-  // los marcadores heredados ('sha256:...') se reemplazan.
+  // 8. Seed de usuarios sintéticos para RBAC (Esc-04). Sin credencial configurada no se siembra ningún usuario.
+  // Fuentes: SEED_USER_PASSWORD (se guarda como hash scrypt salado por usuario) o, para entornos aislados,
+  // DEMO_ACCOUNT_SCRYPT_HASH (hash `scrypt$<sal>$<hash>` ya calculado). Un hash vigente nunca se sobrescribe;
+  // los marcadores heredados ('sha256:...' u otros formatos) se reemplazan.
   const seedPassword = process.env.SEED_USER_PASSWORD;
-  if (seedPassword) {
+  const demoHash = process.env.DEMO_ACCOUNT_SCRYPT_HASH;
+  if (demoHash && !isCurrentPasswordHash(demoHash)) {
+    throw new Error("DEMO_ACCOUNT_SCRYPT_HASH must be a valid scrypt$<salt>$<hash> hash");
+  }
+  const seedHash = demoHash ? () => demoHash : seedPassword ? () => hashPassword(seedPassword) : undefined;
+  if (seedHash) {
     const seedUsers: Array<[string, string, string, string | null]> = [
       ["admin@ugel.gob.pe", "Admin Sistema", "ADMINISTRADOR", null],
       ["especialista@ugel.gob.pe", "Especialista UGEL", "ESPECIALISTA_UGEL", null],
@@ -255,23 +289,29 @@ export async function ensureSchema(database: Queryable = getPool()): Promise<voi
                  WHEN usuarios.password_hash LIKE 'scrypt$%' THEN usuarios.password_hash
                  ELSE EXCLUDED.password_hash
                END`,
-        [email, hashPassword(seedPassword), nombre, rol, ieScope],
+        [email, seedHash(), nombre, rol, ieScope],
       );
     }
   } else {
     console.warn("[institution-directory] SEED_USER_PASSWORD no definido: no se siembran usuarios");
   }
 
-  // 9. Seed de Consentimientos (Ley 29733)
-  // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.
-  await p.query(
-    `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
-     SELECT codigo, $1,
-            CASE WHEN codigo LIKE '%20' THEN NULL ELSE now() END,
-            CASE WHEN codigo LIKE '%20' THEN now() ELSE NULL END,
-            CASE WHEN codigo LIKE '%20' THEN 'REVOCADO' ELSE 'OTORGADO' END
-     FROM docentes
-     ON CONFLICT (docente_codigo) DO NOTHING`,
-    [LEGAL_CONSENT_TEXT_LEY_29733],
-  );
+  if (process.env.NODE_ENV !== "production" && process.env.ENABLE_SYNTHETIC_CONSENT_SEED === "true" && seedHash) {
+    // 9. Seed de Consentimientos (Ley 29733)
+    // Docentes con terminación '20' (D-020) tienen consentimiento REVOCADO para probar el gate de consentimiento.
+    await p.query(
+      `INSERT INTO consentimientos (docente_codigo, texto_legal, otorgado_at, revocado_at, estado)
+       SELECT codigo, $1,
+              CASE WHEN codigo = 'D-020' THEN NULL ELSE now() END,
+              CASE WHEN codigo = 'D-020' THEN now() ELSE NULL END,
+              CASE WHEN codigo = 'D-020' THEN 'REVOCADO' ELSE 'OTORGADO' END
+       FROM docentes
+       WHERE codigo ~ '^D-(00[1-9]|01[0-9]|020)$'
+         AND dni = '40000' || right(codigo, 3)
+         AND nombre = CASE WHEN codigo = 'D-020' THEN 'Docente 20 (Sin Consentimiento)'
+                           ELSE 'Docente ' || right(codigo, 2) END
+       ON CONFLICT (docente_codigo) DO NOTHING`,
+      [LEGAL_CONSENT_TEXT_LEY_29733],
+    );
+  }
 }

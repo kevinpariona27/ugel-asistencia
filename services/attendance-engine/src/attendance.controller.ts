@@ -1,8 +1,50 @@
-import { Body, Controller, Get, Inject, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
+import { readActor, type Resource } from "@ugel/contracts";
+import { enforce, type AccessRequest } from "./access";
 import { PermissionsService, type PermisoSolicitud, type JustificacionOmisionSolicitud } from "./permissions.service";
 import { DiscountEngine } from "./discount-engine";
 import { ReplicaService } from "./replica.service";
 import { getPool } from "./db";
+
+type IeSource = "params" | "body";
+
+/** Builds a guard that applies one RBAC matrix resource, taking the target IE from the route or the body. */
+function accessGuard(resource: Resource, source: IeSource, options: { auditGranted?: boolean } = {}) {
+  @Injectable()
+  class ResourceGuard implements CanActivate {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
+      const request = context.switchToHttp().getRequest<AccessRequest & {
+        params?: { ieId?: unknown };
+        body?: { ieId?: unknown };
+      }>();
+      await enforce(request, resource, request[source]?.ieId, { requireIe: true, ...options });
+      return true;
+    }
+  }
+  return ResourceGuard;
+}
+
+/** Operations without a target IE (replica, UGEL-wide decisions) apply the resource with no IE scope. */
+function unscopedGuard(resource: Resource) {
+  @Injectable()
+  class UnscopedGuard implements CanActivate {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
+      await enforce(context.switchToHttp().getRequest<AccessRequest>(), resource, null);
+      return true;
+    }
+  }
+  return UnscopedGuard;
+}
+
+const PermissionCreateGuard = accessGuard("PERMISOS_CREAR", "body");
+// Justifications are filed by the same roles that file permissions (director of the IE, UGEL staff).
+const JustificationCreateGuard = accessGuard("PERMISOS_CREAR", "body");
+const PermissionResolveGuard = unscopedGuard("PERMISOS_APROBAR");
+const MarkingReadGuard = accessGuard("MARCACIONES", "params", { auditGranted: true });
+const OperationGuard = unscopedGuard("OPERACION");
+// The roster carries teachers' personal data: granted reads are audited.
+const ReplicaReadGuard = accessGuard("REPLICA_LEER", "params", { auditGranted: true });
+const ReplicaSyncGuard = unscopedGuard("REPLICA_SINCRONIZAR");
 
 @Controller("api/v1")
 export class AttendanceController {
@@ -13,26 +55,36 @@ export class AttendanceController {
   ) {}
 
   @Post("permissions")
+  @UseGuards(PermissionCreateGuard)
+  @Header("Cache-Control", "no-store")
   async registrarPermiso(@Body() body: PermisoSolicitud) {
     const id = await this.permissions.registrarPermiso(body);
     return { id, status: "registrado", message: "Permiso/licencia registrada para evaluacion" };
   }
 
   @Post("justifications")
+  @UseGuards(JustificationCreateGuard)
+  @Header("Cache-Control", "no-store")
   async justificarOmision(@Body() body: JustificacionOmisionSolicitud) {
     return await this.permissions.justificarOmision(body);
   }
 
   @Post("permissions/:id/resolve")
+  @UseGuards(PermissionResolveGuard)
+  @Header("Cache-Control", "no-store")
   async resolver(
     @Param("id") id: string,
-    @Body() body: { decision: "APROBADO" | "RECHAZADO"; aprobadoPor: string },
+    @Body() body: { decision: "APROBADO" | "RECHAZADO"; motivo?: string },
+    @Req() req: any,
   ) {
-    await this.permissions.resolverSolicitud(Number(id), body.decision, body.aprobadoPor);
+    const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
+    await this.permissions.resolverSolicitudConRol(actor, Number(id), body.decision, actor.id, body.motivo);
     return { id: Number(id), estado: body.decision };
   }
 
   @Get("discounts/:ieId/:periodo/:docentePin")
+  @UseGuards(MarkingReadGuard)
+  @Header("Cache-Control", "no-store")
   async liquidarDocente(
     @Param("ieId") ieId: string,
     @Param("periodo") periodo: string,
@@ -42,6 +94,8 @@ export class AttendanceController {
   }
 
   @Get("incidences/:ieId/:fecha")
+  @UseGuards(MarkingReadGuard)
+  @Header("Cache-Control", "no-store")
   async listarIncidencias(
     @Param("ieId") ieId: string,
     @Param("fecha") fecha: string,
@@ -59,12 +113,16 @@ export class AttendanceController {
 
   /** Estado de salud y frescura de la réplica (I-4 / umbral 24 h) */
   @Get("replica/status")
+  @UseGuards(OperationGuard)
+  @Header("Cache-Control", "no-store")
   async getReplicaStatus() {
     return await this.replica.checkStaleness();
   }
 
   /** Forzar sincronización manual de la réplica */
   @Post("replica/sync")
+  @UseGuards(ReplicaSyncGuard)
+  @Header("Cache-Control", "no-store")
   async triggerReplicaSync() {
     await this.replica.syncFromDirectory();
     return { status: "ok", message: "Réplica sincronizada con institution-directory" };
@@ -72,17 +130,29 @@ export class AttendanceController {
 
   /** Forzar desfase de tiempo para validar alerta ReplicaStale (>24h) en tests */
   @Post("replica/force-stale")
+  @UseGuards(OperationGuard)
+  @Header("Cache-Control", "no-store")
   async forceStale(@Body() body: { hours?: number }) {
-    await this.replica.setArtificialStaleOffset(body.hours ?? 25);
+    if (process.env.NODE_ENV === "production" ||
+      (process.env.ENABLE_TEST_HOOKS !== "true")) {
+      throw new NotFoundException();
+    }
+    const hours = body?.hours ?? 25;
+    if (!Number.isFinite(hours) || hours < 0 || hours > 168) {
+      throw new BadRequestException("El desfase debe estar entre 0 y 168 horas.");
+    }
+    await this.replica.setArtificialStaleOffset(hours);
     return await this.replica.checkStaleness();
   }
 
   /** Consulta de docentes en la réplica local de attendance-engine */
   @Get("replica/docentes/:ieId")
+  @UseGuards(ReplicaReadGuard)
+  @Header("Cache-Control", "no-store")
   async getReplicaDocentes(@Param("ieId") ieId: string) {
     const pool = getPool();
     const { rows } = await pool.query(
-      `SELECT codigo, nombre, ie_codigo, dni, apellidos, estado, consentimiento, updated_at
+      `SELECT codigo, nombre, ie_codigo, apellidos, estado, updated_at
        FROM _replica_docentes
        WHERE ie_codigo = $1
        ORDER BY codigo`,

@@ -7,6 +7,7 @@ import {
   ROUTING_ATTENDANCE,
   type AttendanceEventV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 
 /**
  * Publicador a RabbitMQ (ADR-004): exchange topic 'ugel.events' + DLX 'ugel.dlx'.
@@ -18,7 +19,7 @@ export class PublisherService implements OnModuleInit, OnModuleDestroy {
   private channel?: ChannelWrapper;
 
   onModuleInit() {
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,
@@ -40,7 +41,10 @@ export class PublisherService implements OnModuleInit, OnModuleDestroy {
           {
             contentType: "application/json",
             persistent: true,
-            headers: { "schemaVersion": String(ev.schemaVersion) },
+            headers: {
+              schemaVersion: String(ev.schemaVersion),
+              ...(ev.traceparent ? { traceparent: ev.traceparent } : {}),
+            },
           },
         ),
       ),

@@ -24,12 +24,12 @@ class HealthController {
 export class AppModule {}
 
 async function bootstrap() {
-  // Fail fast: replica sync with institution-directory needs the service token.
-  readRequiredSecret("SERVICE_TOKEN");
+  // Fail fast: replica sync with institution-directory needs its dedicated token.
+  readRequiredSecret("REPLICA_SERVICE_TOKEN");
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3002);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, process.env.HTTP_BIND_HOST ?? "0.0.0.0");
   console.log(`[attendance-engine] escuchando en :${port}`);
 }
 bootstrap();

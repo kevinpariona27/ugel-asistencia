@@ -3,9 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { INestApplication } from "@nestjs/common";
 
 const JWT_SECRET = "test-jwt-secret-0123456789abcdef0123456789";
-const SERVICE_TOKEN = "test-service-token-0123456789abcdef01234567";
+const REPLICA_SERVICE_TOKEN = "test-replica-token-0123456789abcdef01234567";
+const CONSENT_SERVICE_TOKEN = "test-consent-token-0123456789abcdef01234567";
 process.env.JWT_SECRET = JWT_SECRET;
-process.env.SERVICE_TOKEN = SERVICE_TOKEN;
+process.env.REPLICA_SERVICE_TOKEN = REPLICA_SERVICE_TOKEN;
+process.env.CONSENT_SERVICE_TOKEN = CONSENT_SERVICE_TOKEN;
 
 const state = vi.hoisted(() => ({
   users: [] as Array<Record<string, unknown>>,
@@ -31,7 +33,7 @@ vi.mock("../src/db", async (importOriginal) => {
     }
     return { rows: [] };
   };
-  return { ...original, getPool: () => ({ query }), ensureSchema: async () => {} };
+  return { ...original, getPool: () => ({ query, connect: async () => ({ query, release() {} }) }), ensureSchema: async () => {} };
 });
 
 vi.mock("../src/publisher.service", () => ({
@@ -166,9 +168,16 @@ describe("C4: internal endpoints require the service token", () => {
     expect(res.status).toBe(401);
   });
 
+  it("rejects replica export with the consent token (tokens are not interchangeable)", async () => {
+    const res = await call("/api/v1/internal/replica/export", {
+      headers: { "x-service-token": CONSENT_SERVICE_TOKEN },
+    });
+    expect(res.status).toBe(401);
+  });
+
   it("serves replica export with the service token", async () => {
     const res = await call("/api/v1/internal/replica/export", {
-      headers: { "x-service-token": SERVICE_TOKEN },
+      headers: { "x-service-token": REPLICA_SERVICE_TOKEN },
     });
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty("docentes");
@@ -180,8 +189,13 @@ describe("C3: consent endpoints are protected", () => {
     expect((await call("/api/v1/consent/D-001")).status).toBe(401);
   });
 
+  it("rejects consent lookup with the replica token (tokens are not interchangeable)", async () => {
+    const res = await call("/api/v1/consent/D-001", { headers: { "x-service-token": REPLICA_SERVICE_TOKEN } });
+    expect(res.status).toBe(401);
+  });
+
   it("serves consent lookup with the service token", async () => {
-    const res = await call("/api/v1/consent/D-001", { headers: { "x-service-token": SERVICE_TOKEN } });
+    const res = await call("/api/v1/consent/D-001", { headers: { "x-service-token": CONSENT_SERVICE_TOKEN } });
     expect(res.status).toBe(200);
     expect(res.body.otorgado).toBe(true);
   });

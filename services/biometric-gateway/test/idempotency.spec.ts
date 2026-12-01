@@ -1,6 +1,10 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, vi } from "vitest";
 import { IdempotencyService, type IngestionStore } from "../src/idempotency.service";
 import type { AttendanceEventV1 } from "@ugel/contracts";
+import { ConsentGateService } from "../src/consent-gate.service";
+import { IngestController } from "../src/ingest.controller";
+import { PublisherService } from "../src/publisher.service";
+import { DeviceRegistryService } from "../src/device-registry.service";
 
 class MemoryIngestionStore implements IngestionStore {
   records = new Map<string, {
@@ -68,6 +72,41 @@ describe("IdempotencyService (I-2)", () => {
       windowHours: 72,
       futureToleranceMinutes: 15,
     });
+  });
+
+  it("conserva y publica para revisión una marca si no se puede consultar el consentimiento", async () => {
+    vi.stubEnv("CONSENT_SERVICE_TOKEN", "a".repeat(43));
+    const lookup = vi.fn().mockRejectedValue(new Error("synthetic directory outage"));
+    // The device catalog export is served separately so the consent lookup count stays exact.
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => url.includes("/devices/export")
+      ? Promise.resolve(new Response(JSON.stringify([{ serial: "SIM-0001", ieCodigo: "IE-001", estado: "OPERATIVO" }])))
+      : lookup(url, init));
+    try {
+      // SIM-0001 is registered in the catalog for IE-001.
+      const registry = new DeviceRegistryService();
+      vi.stubEnv("DEVICE_SERVICE_TOKEN", "d".repeat(43));
+      await registry.refresh();
+      const publisher = new PublisherService();
+      const publish = vi.spyOn(publisher, "publishAttendance").mockResolvedValue(undefined);
+      const controller = new IngestController(publisher, service, new ConsentGateService(), registry);
+      const timestamp = new Date().toISOString();
+
+      expect(await controller.simulate({
+        deviceSerial: "SIM-0001",
+        ieId: "IE-001",
+        marks: [{ userPin: "D-001", type: "IN", deviceTimestamp: timestamp }],
+      })).toMatchObject({ accepted: 0, forReview: 1, total: 1 });
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(await store.find("SIM-0001", "D-001", timestamp)).toMatchObject({
+        status: "FOR_REVIEW", reviewReason: "consent_unavailable",
+      });
+      expect(publish).toHaveBeenCalledExactlyOnceWith([
+        expect.objectContaining({ status: "FOR_REVIEW", ieId: "IE-001", userPin: "D-001" }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("acepta una marcacion nueva en ventana y la persiste como ACCEPTED", async () => {

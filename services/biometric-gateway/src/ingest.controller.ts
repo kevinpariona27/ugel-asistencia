@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Inject, Post } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Headers, Inject, Post, UnauthorizedException } from "@nestjs/common";
 import { PublisherService } from "./publisher.service";
 import { IdempotencyService } from "./idempotency.service";
 import { ConsentGateService } from "./consent-gate.service";
-import { quarantineRaw, getQuarantined } from "./db";
+import { DeviceRegistryService } from "./device-registry.service";
+import { quarantineRaw, getQuarantined, recordAccessAudit } from "./db";
 import type { SimulateBatchDto, IngestSummary } from "./events";
-import type { AttendanceEventV1 } from "@ugel/contracts";
+import { authorize, type AttendanceEventV1 } from "@ugel/contracts";
 
 @Controller("api/v1/ingest")
 export class IngestController {
@@ -12,6 +13,7 @@ export class IngestController {
     @Inject(PublisherService) private readonly publisher: PublisherService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(ConsentGateService) private readonly consentGate: ConsentGateService,
+    @Inject(DeviceRegistryService) private readonly deviceRegistry: DeviceRegistryService,
   ) {}
 
   /**
@@ -34,6 +36,28 @@ export class IngestController {
       };
     }
 
+    // SR-3: the catalog decides which IE a device belongs to; the batch never does.
+    const catalogIe = await this.deviceRegistry.resolve(batch.deviceSerial);
+    const serial = typeof batch.deviceSerial === "string" ? batch.deviceSerial : undefined;
+    const quarantineReason =
+      catalogIe === undefined ? "unregistered_device"
+      : batch.ieId !== undefined && batch.ieId !== null && batch.ieId !== catalogIe ? "device_ie_mismatch"
+      : undefined;
+    if (quarantineReason) {
+      const qId = await quarantineRaw(JSON.stringify(batch), quarantineReason, serial);
+      return {
+        accepted: 0,
+        duplicatesInWindow: 0,
+        duplicatesOutsideWindow: 0,
+        forReview: 0,
+        quarantined: batch.marks.length,
+        rejected: 0,
+        total: batch.marks.length,
+        note: `lote en cuarentena (${quarantineReason}) con id ${qId} (pérdida cero)`,
+      };
+    }
+    const ieId: string = catalogIe!;
+
     const acceptedEvents: AttendanceEventV1[] = [];
     const forReviewEvents: AttendanceEventV1[] = [];
     let duplicatesInWindow = 0;
@@ -41,9 +65,13 @@ export class IngestController {
     let quarantined = 0;
 
     for (const mark of batch.marks) {
-      if (!mark.userPin || !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())) {
+      if (
+        typeof mark !== "object" || mark === null || Array.isArray(mark) ||
+        !mark.userPin ||
+        !mark.type || !mark.deviceTimestamp || isNaN(new Date(mark.deviceTimestamp).getTime())
+      ) {
         await quarantineRaw(
-          JSON.stringify({ batchSerial: batch.deviceSerial, ieId: batch.ieId, mark }),
+          JSON.stringify({ batchSerial: batch.deviceSerial, ieId, mark }),
           "invalid_mark_schema",
           batch.deviceSerial,
         );
@@ -51,16 +79,17 @@ export class IngestController {
         continue;
       }
 
-      const consent = await this.consentGate.checkConsent(mark.userPin);
+      const consent = await this.consentGate.checkConsent(ieId, mark.userPin);
 
       const res = await this.idempotency.processMark({
         deviceSerial: batch.deviceSerial,
-        ieId: batch.ieId,
+        ieId,
         userPin: mark.userPin,
         type: mark.type,
         deviceTimestamp: mark.deviceTimestamp,
         rawPayload: mark,
         consentGranted: consent.granted,
+        consentReason: consent.reason,
       });
 
       if (res.action === "ACCEPT" && res.event) {
@@ -95,7 +124,44 @@ export class IngestController {
 
   /** Consulta los registros en cuarentena para inspección y auditoría (S3). */
   @Get("quarantine")
-  async listQuarantined() {
+  async listQuarantined(@Headers("authorization") authorization?: string) {
+    const decision = authorize(authorization, "OPERACION");
+    if (decision.status !== 200) {
+      const reason = decision.status === 401 ? "invalid_or_missing_token" : "role_or_ie_not_allowed";
+      // SR-9: the decision is also persisted in auditoria_accesos (best effort, never changes the response).
+      console.warn(JSON.stringify({
+        event: "access_denied",
+        service: "biometric-gateway",
+        action: "GET",
+        resource: "ingest/quarantine",
+        user_id: decision.status === 403 ? decision.actor.id : null,
+        rol: decision.status === 403 ? decision.actor.role : null,
+        target_ie: decision.status === 403 ? decision.actor.institution : null,
+        granted: false,
+        reason,
+        created_at: new Date().toISOString(),
+      }));
+      await recordAccessAudit({
+        userId: decision.status === 403 ? decision.actor.id : null,
+        rol: decision.status === 403 ? decision.actor.role : null,
+        action: "GET",
+        resource: "ingest/quarantine",
+        targetIe: decision.status === 403 ? decision.actor.institution : null,
+        granted: false,
+        reason,
+      });
+      if (decision.status === 401) throw new UnauthorizedException();
+      throw new ForbiddenException();
+    }
+    await recordAccessAudit({
+      userId: decision.actor.id,
+      rol: decision.actor.role,
+      action: "GET",
+      resource: "ingest/quarantine",
+      targetIe: decision.actor.institution,
+      granted: true,
+      reason: null,
+    });
     return await getQuarantined();
   }
 

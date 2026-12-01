@@ -9,6 +9,7 @@ import {
   SERVICE_TOKEN_HEADER,
   type MasterDataChangedV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool } from "./db";
 
 export interface ReplicaStatus {
@@ -35,7 +36,7 @@ export class ReplicaService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Suscripción al bus de eventos de datos maestros (AsyncAPI / ADR-004)
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,
@@ -105,8 +106,11 @@ export class ReplicaService implements OnModuleInit, OnModuleDestroy {
    */
   async syncFromDirectory(): Promise<void> {
     const directoryUrl = process.env.DIRECTORY_URL ?? "http://institution-directory:3003";
+    const token = readRequiredSecret("REPLICA_SERVICE_TOKEN");
     const res = await fetch(`${directoryUrl}/api/v1/internal/replica/export`, {
-      headers: { [SERVICE_TOKEN_HEADER]: readRequiredSecret("SERVICE_TOKEN") },
+      headers: { [SERVICE_TOKEN_HEADER]: token },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       throw new Error(`Directory respondió status ${res.status}`);

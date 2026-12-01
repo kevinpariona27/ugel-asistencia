@@ -7,6 +7,7 @@ import {
   ROUTING_MASTER,
   type MasterDataChangedV1,
 } from "@ugel/contracts";
+import { readRequiredUrl } from "@ugel/contracts";
 import { getPool } from "./db";
 
 @Injectable()
@@ -15,7 +16,7 @@ export class MasterPublisherService implements OnModuleInit, OnModuleDestroy {
   private channel?: ChannelWrapper;
 
   onModuleInit() {
-    const url = process.env.RABBITMQ_URL ?? "amqp://ugel:ugel_dev_only@rabbitmq:5672";
+    const url = readRequiredUrl("RABBITMQ_URL");
     this.connection = amqp.connect([url]);
     this.channel = this.connection.createChannel({
       json: false,

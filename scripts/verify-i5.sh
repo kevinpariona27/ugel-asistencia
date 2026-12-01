@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
+# Cache statistics and invalidation are operational (ADMINISTRADOR only).
+ADMIN_TOKEN="$(admin_token)"
 
 REPORTING_URL="${REPORTING_URL:-http://localhost:${PORT_REPORTING:-3004}}"
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
@@ -33,7 +37,7 @@ wait_for_http "$REPORTING_URL/health" "Reporting & Analytics service"
 # 1. Dashboards y Estado "sin datos" explícito (RF-12, HU-01)
 # -----------------------------------------------------------------------------
 echo "--- 1. Estado 'sin datos' explícito y dashboards (RF-12, HU-01) ---"
-sin_datos_resp="$(curl -s "$REPORTING_URL/api/v1/dashboards/ie/IE-SIN-DATOS-999?date=2026-11-18")"
+sin_datos_resp="$(report_curl "$REPORTING_URL/api/v1/dashboards/ie/IE-SIN-DATOS-999?date=2026-11-18")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -46,7 +50,7 @@ assert "RF-12" in data.get("mensaje", ""), "Mensaje debe citar RF-12"
 print("OK: Estado sin_datos=True reportado explicitamente sin asumir asistencia ni ocultar faltas (RF-12)")
 ' "$sin_datos_resp"
 
-ugel_resp="$(curl -s "$REPORTING_URL/api/v1/dashboards/ugel")"
+ugel_resp="$(report_curl "$REPORTING_URL/api/v1/dashboards/ugel")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -59,7 +63,7 @@ print("OK: Dashboard consolidado UGEL operativo")
 # 2. Generación de Formato 01 (Anexo 03, R.S.G. N° 326-2017-MINEDU)
 # -----------------------------------------------------------------------------
 echo "--- 2. Formato 01 (Anexo 03) con Leyenda Normativa y Huelga Diferenciada ---"
-f01_resp="$(curl -s "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01")"
+f01_resp="$(report_curl "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -80,7 +84,7 @@ print("OK: Formato 01 (Anexo 03) emitido con leyenda normativa obligatoria y hue
 # 3. Generación de Formato 02 (Anexo 04, Descuentos de Planilla)
 # -----------------------------------------------------------------------------
 echo "--- 3. Formato 02 (Anexo 04) de Descuentos con Plazo de 3 Días Hábiles ---"
-f02_resp="$(curl -s "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format02")"
+f02_resp="$(report_curl "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format02")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -104,7 +108,7 @@ echo "--- 4. Exportación CSV con Checksum SHA-256 inmutable ---"
 tmp_csv="/tmp/test_report_f01.csv"
 headers_tmp="/tmp/test_headers.txt"
 
-curl -s -D "$headers_tmp" "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01/export" -o "$tmp_csv"
+report_curl -D "$headers_tmp" "$REPORTING_URL/api/v1/reports/IE-001/2026-11/format01/export" -o "$tmp_csv"
 
 header_checksum="$(grep -i "X-Checksum-SHA256:" "$headers_tmp" | tr -d '\r\n' | awk '{print $2}')"
 [ -n "$header_checksum" ] || { echo "ERROR: Encabezado X-Checksum-SHA256 no encontrado en respuesta CSV"; exit 1; }
@@ -123,7 +127,7 @@ print(f"OK: CSV verificado con SHA-256 exacto ({actual_checksum}) y UTF-8 BOM")
 ' "$tmp_csv" "$header_checksum"
 
 # Consulta de reporte inmutable por checksum en la base de datos
-report_by_hash="$(curl -s "$REPORTING_URL/api/v1/reports/checksum/$header_checksum")"
+report_by_hash="$(report_curl "$REPORTING_URL/api/v1/reports/checksum/$header_checksum")"
 python3 -c '
 import json, sys
 data = json.loads(sys.argv[1])
@@ -137,10 +141,10 @@ print("OK: Persistencia inmutable del reporte confirmada en base de datos median
 # -----------------------------------------------------------------------------
 echo "--- 5. Caché Granular e Invalidación Selectiva (ADR-012) ---"
 # Calentamos la caché
-curl -s "$REPORTING_URL/api/v1/dashboards/ie/IE-001?date=2026-11-18" >/dev/null
-curl -s "$REPORTING_URL/api/v1/dashboards/ie/IE-002?date=2026-11-18" >/dev/null
+report_curl "$REPORTING_URL/api/v1/dashboards/ie/IE-001?date=2026-11-18" >/dev/null
+report_curl "$REPORTING_URL/api/v1/dashboards/ie/IE-002?date=2026-11-18" >/dev/null
 
-stats_before="$(curl -s "$REPORTING_URL/api/v1/cache/stats")"
+stats_before="$(auth_curl "$ADMIN_TOKEN" "$REPORTING_URL/api/v1/cache/stats")"
 python3 -c '
 import json, sys
 s = json.loads(sys.argv[1])
@@ -150,7 +154,7 @@ print(f"OK: Caché caliente con {total} claves")
 ' "$stats_before"
 
 # Invalidar únicamente IE-001 para la fecha 2026-11-18
-inval_resp="$(curl -s -X POST -H 'Content-Type: application/json' -d '{"ieId":"IE-001","date":"2026-11-18"}' "$REPORTING_URL/api/v1/cache/invalidate")"
+inval_resp="$(auth_curl "$ADMIN_TOKEN" -X POST -H 'Content-Type: application/json' -d '{"ieId":"IE-001","date":"2026-11-18"}' "$REPORTING_URL/api/v1/cache/invalidate")"
 python3 -c '
 import json, sys
 inv = json.loads(sys.argv[1])

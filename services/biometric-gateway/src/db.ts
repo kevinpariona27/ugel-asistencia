@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { readRequiredUrl } from "@ugel/contracts";
 import type { IngestionStore, StoredRawRecord } from "./idempotency.service";
 
 /**
@@ -9,7 +10,7 @@ let pool: Pool | undefined;
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }
@@ -43,6 +44,19 @@ export async function ensureSchema(): Promise<void> {
       reprocessed     boolean NOT NULL DEFAULT false,
       reprocessed_at  timestamptz,
       trace_id        text
+    );
+
+    CREATE TABLE IF NOT EXISTS auditoria_accesos (
+      id serial PRIMARY KEY,
+      user_id text,
+      user_email text,
+      rol text,
+      action text NOT NULL,
+      resource text NOT NULL,
+      target_ie text,
+      granted boolean NOT NULL,
+      reason text,
+      created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
 }
@@ -148,4 +162,48 @@ export async function getQuarantined(): Promise<Array<{
      ORDER BY id DESC LIMIT 100`,
   );
   return res.rows;
+}
+
+export interface AccessAuditEntry {
+  userId?: string | null;
+  rol?: string | null;
+  action: string;
+  resource: string;
+  targetIe?: string | null;
+  granted: boolean;
+  reason?: string | null;
+}
+
+/**
+ * Persists an access decision (SR-9, RF-18). A failed insert never changes the caller's
+ * response: it is reported as one JSON log line instead.
+ */
+export async function recordAccessAudit(entry: AccessAuditEntry): Promise<void> {
+  try {
+    await getPool().query(
+      `INSERT INTO auditoria_accesos (user_id, user_email, rol, action, resource, target_ie, granted, reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        entry.userId ?? null,
+        null,
+        entry.rol ?? null,
+        entry.action,
+        entry.resource,
+        entry.targetIe ?? null,
+        entry.granted,
+        entry.reason ?? null,
+      ],
+    );
+  } catch (err) {
+    console.error(JSON.stringify({
+      event: "access_audit_failed",
+      service: "biometric-gateway",
+      action: entry.action,
+      resource: entry.resource,
+      granted: entry.granted,
+      reason: entry.reason ?? null,
+      error: (err as Error)?.message,
+      created_at: new Date().toISOString(),
+    }));
+  }
 }

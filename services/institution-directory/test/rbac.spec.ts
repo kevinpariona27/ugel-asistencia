@@ -1,3 +1,6 @@
+import { afterEach, beforeEach, vi as testEnv } from "vitest";
+beforeEach(() => testEnv.stubEnv("JWT_SECRET", "test-only-signing-key-not-for-deployment"));
+afterEach(() => testEnv.unstubAllEnvs());
 import { describe, it, expect } from "vitest";
 import { AuthService, type TokenPayload } from "../src/auth.service";
 import { RbacGuard } from "../src/rbac.guard";

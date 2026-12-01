@@ -7,13 +7,15 @@ import { AppModule } from "./app.module";
 async function bootstrap() {
   // Fail fast: there are no default secrets.
   readRequiredSecret("JWT_SECRET");
-  readRequiredSecret("SERVICE_TOKEN");
+  readRequiredSecret("CONSENT_SERVICE_TOKEN");
+  readRequiredSecret("REPLICA_SERVICE_TOKEN");
+  readRequiredSecret("DEVICE_SERVICE_TOKEN");
 
   await ensureSchema();
   const app = await NestFactory.create(AppModule);
   app.enableCors();
   const port = Number(process.env.PORT ?? 3003);
-  await app.listen(port, "0.0.0.0");
+  await app.listen(port, process.env.HTTP_BIND_HOST ?? "0.0.0.0");
   console.log(`[institution-directory] escuchando en :${port}`);
 }
 bootstrap();

@@ -6,8 +6,9 @@ Cumple:
 3. Cero persistencia de consultas (procesamiento puramente en memoria).
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
+from auth import authenticate
 from pii_gate import check_query_privacy
 from retriever import NormativeRetriever
 from corpus import NORMATIVE_CORPUS
@@ -19,6 +20,16 @@ app = FastAPI(
 )
 
 retriever = NormativeRetriever(NORMATIVE_CORPUS)
+
+
+def require_rag_actor(authorization: str | None = Header(default=None)):
+    """SR-1: 401 without a valid token, 403 outside the HU-12 roles."""
+    status, actor = authenticate(authorization)
+    if status == 401:
+        raise HTTPException(status_code=401, detail="Unauthorized", headers={"WWW-Authenticate": "Bearer"})
+    if status == 403:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    return actor
 
 
 class AskRequest(BaseModel):
@@ -37,7 +48,7 @@ def health():
 
 
 @app.get("/api/v1/corpus/stats")
-def corpus_stats():
+def corpus_stats(_actor=Depends(require_rag_actor)):
     docs = sorted(list({c["documento"] for c in NORMATIVE_CORPUS}))
     return {
         "total_chunks": len(NORMATIVE_CORPUS),
@@ -49,7 +60,7 @@ def corpus_stats():
 
 
 @app.post("/api/v1/ask")
-def ask(payload: AskRequest):
+def ask(payload: AskRequest, _actor=Depends(require_rag_actor)):
     query = payload.question.strip()
 
     # 1. Gate de Privacidad (PIIGate — Ley 29733 / HU-12)

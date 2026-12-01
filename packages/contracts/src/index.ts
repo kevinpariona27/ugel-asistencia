@@ -31,6 +31,7 @@ export interface AttendanceEventV1 {
   type: "IN" | "OUT";
   status: "ACCEPTED" | "FOR_REVIEW";
   ieId: string;
+  traceparent?: string;
 }
 
 /** AttendanceConsolidated v1 */
@@ -82,12 +83,24 @@ export interface OperationalAlertV1 {
 }
 
 export const SCHEMA_VERSION = 1 as const;
+export { readActor, readOperationalActor, type Actor, type OperationalActor, type Role } from "./operational-actor";
+export { authorize, type AuthorizationResult, type Resource } from "./rbac";
 
-/** Header carrying the shared service token on internal service-to-service HTTP calls. */
+/** Header carrying a dedicated service token on internal service-to-service HTTP calls. */
 export const SERVICE_TOKEN_HEADER = "x-service-token";
 
-/** Minimum length accepted for JWT_SECRET and SERVICE_TOKEN. */
+/** Minimum length accepted for JWT_SECRET and the dedicated service tokens. */
 export const MIN_SECRET_LENGTH = 32;
+
+/**
+ * Reads a connection URL (RABBITMQ_URL, DATABASE_URL) and fails when it is missing or empty.
+ * There is intentionally no fallback value: a missing URL must stop the service.
+ */
+export function readRequiredUrl(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set`);
+  return value;
+}
 
 /**
  * Reads a secret from the environment and fails when it is missing or too short.
@@ -100,3 +113,8 @@ export function readRequiredSecret(name: string, minLength = MIN_SECRET_LENGTH):
   }
   return value;
 }
+export {
+  ACCESS_AUDIT_BATCH_MAX, ACCESS_AUDIT_BATCH_MS, ACCESS_AUDIT_INSERT, ACCESS_AUDIT_QUEUE_MAX,
+  buildAccessAudit, enqueueAccessAudit, flushAccessAudits, recordAccessAudit,
+  type AccessAuditDb, type AccessAuditRequest, type AccessAuditRow,
+} from "./access-audit";

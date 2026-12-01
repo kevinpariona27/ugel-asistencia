@@ -28,7 +28,9 @@ services:
     ports:
       - "5672:5672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Run as the rabbitmq user: a root healthcheck creates a root-owned .erlang.cookie
+      # before the broker starts, and the broker then fails with eacces.
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -73,7 +75,9 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/gateway
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}
+      DEVICE_SERVICE_TOKEN: ${DEVICE_SERVICE_TOKEN:-dev_only_device_token_change_me_0123456789}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3001
     volumes:
       - .:/workspace
@@ -99,7 +103,11 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/engine
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-dev_only_replica_token_change_me_0123456789}
+      # Solo para verificación local (scripts/verify-i4.sh): habilita POST /replica/force-stale. Nunca en producción.
+      ENABLE_TEST_HOOKS: ${ENABLE_TEST_HOOKS:-false}
       PORT: 3002
     volumes:
       - .:/workspace
@@ -123,11 +131,16 @@ services:
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/institution-directory start"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/directory
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
-      # Dev-only defaults: set real values outside local development. The service has no built-in fallback.
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
       JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-dev_only_service_token_change_me_0123456789}
+      DEMO_ACCOUNT_SCRYPT_HASH: ${DEMO_ACCOUNT_SCRYPT_HASH:-}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-ugel_dev_2026}
+      REPLICA_SERVICE_TOKEN: ${REPLICA_SERVICE_TOKEN:-dev_only_replica_token_change_me_0123456789}
+      CONSENT_SERVICE_TOKEN: ${CONSENT_SERVICE_TOKEN:-dev_only_consent_token_change_me_0123456789}
+      DEVICE_SERVICE_TOKEN: ${DEVICE_SERVICE_TOKEN:-dev_only_device_token_change_me_0123456789}
+      ENABLE_SYNTHETIC_CONSENT_SEED: ${ENABLE_SYNTHETIC_CONSENT_SEED:-false}
       PORT: 3003
     volumes:
       - .:/workspace
@@ -142,6 +155,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
   reporting:
     image: node:22-alpine
@@ -151,6 +166,8 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/reporting
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3004
     volumes:
       - .:/workspace
@@ -173,8 +190,12 @@ services:
     working_dir: /workspace
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/notification-hub start"
     environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/notif
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+      # Valor solo para desarrollo local; en otros entornos defínalo fuera del repositorio.
+      ALERTS_SERVICE_TOKEN: ${ALERTS_SERVICE_TOKEN:-dev_only_alerts_token_change_me_0123456789}
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
       PORT: 3005
     volumes:
       - .:/workspace
@@ -187,6 +208,8 @@ services:
       retries: 6
       start_period: 30s
     depends_on:
+      postgres:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 
@@ -194,6 +217,8 @@ services:
     image: python:3.12-slim
     working_dir: /app
     command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn main:app --host 0.0.0.0 --port 8000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
     volumes:
       - ./services/normative-rag-assistant:/app
     ports:
@@ -226,6 +251,7 @@ services:
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/web-portal dev -- --host 0.0.0.0 --port 5173"
     environment:
       VITE_API_BASE: http://localhost:3004
+      VITE_DIRECTORY_BASE: ${VITE_DIRECTORY_BASE:-http://localhost:3003}
     volumes:
       - .:/workspace
     ports:

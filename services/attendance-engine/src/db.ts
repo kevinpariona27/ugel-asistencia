@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { readRequiredUrl } from "@ugel/contracts";
 
 /**
  * BD propia del attendance-engine (ADR-003).
@@ -9,7 +10,7 @@ let pool: Pool | undefined;
 
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    pool = new Pool({ connectionString: readRequiredUrl("DATABASE_URL") });
   }
   return pool;
 }
@@ -130,6 +131,19 @@ export async function ensureSchema(): Promise<void> {
       detalles               jsonb NOT NULL,
       calculado_at           timestamptz NOT NULL DEFAULT now(),
       UNIQUE (periodo, ie_id, docente_pin)
+    );
+
+    CREATE TABLE IF NOT EXISTS auditoria_accesos (
+      id serial PRIMARY KEY,
+      user_id integer,
+      user_email text,
+      rol text,
+      action text NOT NULL,
+      resource text NOT NULL,
+      target_ie text,
+      granted boolean NOT NULL,
+      reason text,
+      created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
 

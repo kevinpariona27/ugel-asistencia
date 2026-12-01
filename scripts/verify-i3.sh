@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/report-auth.sh"
+require_reporting_token
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:${PORT_GATEWAY:-3001}}"
 ENGINE_URL="${ENGINE_URL:-http://localhost:${PORT_ENGINE:-3002}}"
@@ -10,7 +12,11 @@ E2E_TIMEOUT_SECONDS="${VERIFY_E2E_TIMEOUT_SECONDS:-8}"
 fetch_with_deadline() {
   local url="$1" deadline="$2" remaining=$((deadline - SECONDS))
   (( remaining > 0 )) || return 28
-  curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  if [[ "${3:-}" == "authenticated" ]]; then
+    report_curl --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  else
+    curl --fail --silent --show-error --connect-timeout "$remaining" --max-time "$remaining" "$url"
+  fi
 }
 
 wait_for_http() {
@@ -36,9 +42,10 @@ wait_for_http "$REPORTING_URL/health" "Reporting API"
 
 test_date="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d"))')"
 periodo="$(python3 -c 'import datetime as dt; print((dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m"))')"
-ts_puntual="${test_date}T08:05:00Z"
-ts_tardanza="${test_date}T08:35:00Z"
-serial="DEV-I3-$(python3 -c 'import uuid; print(uuid.uuid4().hex[:8])')"
+# SIM-0001 is the registered device of IE-001; fresh timestamps make reruns unique (minutes stay exact).
+ts_puntual="$(fresh_timestamp "$test_date" "08:05:00")"
+ts_tardanza="$(fresh_timestamp "$test_date" "08:35:00")"
+serial="$(device_serial_for_ie IE-001)"
 
 echo "--- 1. Ingesta de marcaciones: D-001 puntual (08:05) y D-002 con tardanza de 35 min (08:35) ---"
 batch="$(cat <<EOF
@@ -60,7 +67,7 @@ echo "Gateway response: $resp"
 echo "--- 2. Verificacion de incidencias normativas trazables a R.S.G. 326-2017 ---"
 deadline=$((SECONDS + E2E_TIMEOUT_SECONDS))
 while :; do
-  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$test_date" "$deadline")" && INC="$inc_data" python3 - <<'PY'
+  if inc_data="$(fetch_with_deadline "$ENGINE_URL/api/v1/incidences/IE-001/$test_date" "$deadline" authenticated)" && INC="$inc_data" python3 - <<'PY'
 import json, os
 data = json.loads(os.environ["INC"])
 incidencias = data if isinstance(data, list) else data.get("incidencias", [])
@@ -93,19 +100,19 @@ justif_body="$(cat <<EOF
 }
 EOF
 )"
-justif_resp="$(curl --fail --silent --show-error -H 'content-type: application/json' -d "$justif_body" "$ENGINE_URL/api/v1/justifications")"
+justif_resp="$(report_curl -H 'content-type: application/json' -d "$justif_body" "$ENGINE_URL/api/v1/justifications")"
 echo "Justification response: $justif_resp"
 justif_id="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["admisible"] is True; print(d["id"])' "$justif_resp")"
 
-# Aprobacion de la justificacion por el director
-resolve_body='{"decision": "APROBADO", "aprobadoPor": "Director IE-001"}'
-resolve_resp="$(curl --fail --silent --show-error -H 'content-type: application/json' -d "$resolve_body" "$ENGINE_URL/api/v1/permissions/$justif_id/resolve")"
+# Aprobacion de la justificacion por Personal UGEL
+resolve_body='{"decision": "APROBADO"}'
+resolve_resp="$(report_curl -H 'content-type: application/json' -d "$resolve_body" "$ENGINE_URL/api/v1/permissions/$justif_id/resolve")"
 echo "Resolve response: $resolve_resp"
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["estado"] == "APROBADO"' "$resolve_resp"
 echo "OK: Justificacion de omision aprobada dentro del plazo de 24h"
 
 echo "--- 4. Calculo y liquidacion auditable de descuentos (RF-15 / HU-11) ---"
-discount_resp="$(curl --fail --silent --show-error "$ENGINE_URL/api/v1/discounts/IE-001/$periodo/D-002")"
+discount_resp="$(report_curl "$ENGINE_URL/api/v1/discounts/IE-001/$periodo/D-002")"
 echo "Discount response for D-002: $discount_resp"
 python3 -c '
 import json, sys
@@ -121,12 +128,12 @@ print(f"OK: Descuento liquidado de forma auditable: S/ {tot} por {min_t} min de 
 ' "$discount_resp"
 
 echo "--- 5. Verificacion del patron Outbox atomico ---"
+dash="$(report_curl "$REPORTING_URL/api/v1/dashboards/ugel")"
 python3 -c '
-import urllib.request, json
+import json, sys
 # Comprueba que el engine haya procesado y consolidado
-req = urllib.request.urlopen("http://localhost:3004/api/v1/dashboards/ugel")
-dash = json.loads(req.read().decode())
+dash = json.loads(sys.argv[1])
 assert any(ie["ie_id"] == "IE-001" for ie in dash.get("ies", []))
 print("OK: Eventos de consolidacion llegaron correctamente a traves de RabbitMQ tras publicacion de outbox")
-'
+' "$dash"
 echo "=== Todos los criterios de I-3 completados y verificados con exito ==="

@@ -35,6 +35,8 @@ export interface MarkInput {
   traceparent?: string;
   rawPayload?: unknown;
   consentGranted?: boolean;
+  /** Why consent was not granted (e.g. consent_unavailable); defaults to consent_required_or_revoked. */
+  consentReason?: string;
 }
 
 export interface ProcessMarkResult {
@@ -95,7 +97,7 @@ export class IdempotencyService {
 
     if (mark.consentGranted === false) {
       status = "FOR_REVIEW";
-      reviewReason = "consent_required_or_revoked";
+      reviewReason = mark.consentReason ?? "consent_required_or_revoked";
     } else if (devTime > futureLimit) {
       status = "FOR_REVIEW";
       reviewReason = "clock_drift_future";
