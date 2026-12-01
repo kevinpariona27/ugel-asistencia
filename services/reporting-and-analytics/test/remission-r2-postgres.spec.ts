@@ -63,22 +63,22 @@ acceptance("specs/004 remission R2 using local PostgreSQL", () => {
   });
 
   it("runs submit → observe → new version and keeps both receipts readable", async () => {
-    const first = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1 });
+    const first = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1, declaracionJurada: true });
     expect(first.status).toBe("created");
 
     const observed = await service.observeSubmission(specialist, "IE-001", period, "Falta justificar D-002", 1);
     expect(observed.submission).toMatchObject({ estado: "OBSERVADO", observacion: "Falta justificar D-002" });
 
     await expect(service.observeSubmission(specialist, "IE-001", period, "Otra vez", 1)).rejects.toMatchObject({ status: 409 });
-    await expect(service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1 }))
+    await expect(service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1, declaracionJurada: true }))
       .rejects.toMatchObject({ status: 409 });
 
-    const second = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v2 });
+    const second = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v2, declaracionJurada: true });
     expect(second.status).toBe("resubmitted");
     expect(second.receipt).not.toBe(first.receipt);
     expect(second.submission).toMatchObject({ estado: "REMITIDO", numero_version: 2, version: v2, observacion: null });
 
-    const replay = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v2 });
+    const replay = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v2, declaracionJurada: true });
     expect(replay).toMatchObject({ status: "replayed", receipt: second.receipt });
     // A stale observation of version 1 must not land on the unreviewed version 2.
     await expect(service.observeSubmission(specialist, "IE-001", period, "Obsoleta", 1)).rejects.toMatchObject({ status: 409 });
