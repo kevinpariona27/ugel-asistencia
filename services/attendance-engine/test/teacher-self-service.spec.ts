@@ -97,12 +97,14 @@ describe("PermissionsService teacher operations", () => {
   const actor = { id: "5", role: "DOCENTE" as const, institution: "IE-001", teacher: "D-001" };
   let service: PermissionsService;
   let incidenceExists: boolean;
+  let ownIncidence: { estado: string; pendiente: boolean };
 
   beforeEach(() => {
     incidenceExists = true;
+    ownIncidence = { estado: "PENDIENTE", pendiente: false };
     query.mockReset().mockImplementation(async (sql: string) => {
       if (/FROM marcaciones/.test(sql)) return { rows: [{ fecha: "2026-11-30", hora: "07:00", type: "IN", status: "ACCEPTED" }] };
-      if (/SELECT 1 FROM incidencias/.test(sql)) return { rows: incidenceExists ? [{ "?column?": 1 }] : [] };
+      if (/FROM incidencias i\s+WHERE i\.ie_id = \$1 AND i\.docente_pin = \$2/.test(sql)) return { rows: incidenceExists ? [ownIncidence] : [] };
       if (/COUNT\(\*\) AS dias/.test(sql)) return { rows: [{ dias: 3 }] };
       if (/INSERT INTO permisos_justificaciones/.test(sql)) return { rows: [{ id: 44 }] };
       return { rows: [] };
@@ -141,6 +143,16 @@ describe("PermissionsService teacher operations", () => {
   it("returns 404 without writes when the teacher has no incidence that day", async () => {
     incidenceExists = false;
     await expect(service.justificarPropia(actor, { fechaOmision: "2026-11-29", motivo: "Sin incidencia" })).rejects.toMatchObject({ status: 404 });
+    expect(calls(/INSERT/)).toEqual([]);
+  });
+
+  it.each([
+    ["already justified", { estado: "JUSTIFICADA", pendiente: false }],
+    ["already waiting for a decision", { estado: "PENDIENTE", pendiente: true }],
+  ])("returns 409 without writes when the incidence is %s", async (_label, state) => {
+    ownIncidence = state;
+    await expect(service.justificarPropia(actor, { fechaOmision: "2026-11-30", motivo: "Repetida" }, new Date("2026-12-01T12:00:00Z")))
+      .rejects.toMatchObject({ status: 409 });
     expect(calls(/INSERT/)).toEqual([]);
   });
 

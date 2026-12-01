@@ -191,10 +191,21 @@ export class PermissionsService {
       throw new BadRequestException("El motivo debe tener entre 3 y 500 caracteres.");
     }
     const own = await this.getDb().query(
-      `SELECT 1 FROM incidencias WHERE ie_id = $1 AND docente_pin = $2 AND fecha = $3::date LIMIT 1`,
+      `SELECT i.estado, EXISTS (
+         SELECT 1 FROM permisos_justificaciones p
+         WHERE p.ie_id = i.ie_id AND p.docente_pin = i.docente_pin AND p.tipo = 'JUSTIFICACION_OMISION'
+           AND p.fecha_inicio = i.fecha AND p.estado = 'PENDIENTE'
+       ) AS pendiente
+       FROM incidencias i
+       WHERE i.ie_id = $1 AND i.docente_pin = $2 AND i.fecha = $3::date
+       ORDER BY i.id LIMIT 1`,
       [actor.institution, actor.teacher, fecha],
     );
-    if (!own.rows.length) throw new NotFoundException("No tiene una incidencia registrada en esa fecha.");
+    const incidence = own.rows[0];
+    if (!incidence) throw new NotFoundException("No tiene una incidencia registrada en esa fecha.");
+    // A repeated request would hide the decided one and flood Personal's inbox.
+    if (incidence.estado === "JUSTIFICADA") throw new ConflictException("La incidencia ya está justificada.");
+    if (incidence.pendiente) throw new ConflictException("Ya presentó una justificación para esa fecha; espere la decisión.");
     return this.justificarOmision(
       { ieId: actor.institution, docentePin: actor.teacher, fechaOmision: fecha, motivo }, ahora, actor,
     );

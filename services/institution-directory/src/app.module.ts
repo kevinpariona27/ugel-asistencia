@@ -34,10 +34,12 @@ class AuthController {
 
 @Controller("api/v1")
 @UseGuards(RbacGuard)
-class CatalogController {
+export class CatalogController {
   constructor(@Inject(MasterPublisherService) private readonly publisher: MasterPublisherService) {}
 
+  // specs/006 SR-5: catalogs hold other teachers' personal data, so DOCENTE never reads them.
   @Get("ie")
+  @Roles("ADMINISTRADOR", "ESPECIALISTA_UGEL", "DIRECTOR_IE", "RESPONSABLE_IE")
   async listIe(): Promise<Ie[]> {
     const { rows } = await getPool().query(
       `SELECT codigo, nombre, nivel, modalidad, unidad_costeo FROM ii_ee ORDER BY codigo`,
@@ -54,6 +56,7 @@ class CatalogController {
 
   @Get("ie/:ieCodigo/docentes")
   @RequireIeScope("ieCodigo")
+  @Roles("ADMINISTRADOR", "ESPECIALISTA_UGEL", "DIRECTOR_IE", "RESPONSABLE_IE")
   async listDocentes(@Param("ieCodigo") ieCodigo: string): Promise<Docente[]> {
     const { rows } = await getPool().query(
       `SELECT codigo, nombre, ie_codigo, dni, apellidos, estado FROM docentes WHERE ie_codigo = $1 ORDER BY codigo`,
