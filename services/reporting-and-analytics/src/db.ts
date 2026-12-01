@@ -46,7 +46,11 @@ export interface ReporteGenerado {
 
 export async function ensureSchema(): Promise<void> {
   const p = getPool();
+  // One multi-statement query runs as a single implicit transaction; the advisory lock serializes
+  // concurrent service starts so the specs/004 ALTERs and backfill never race each other.
   await p.query(`
+    SELECT pg_advisory_xact_lock(55004);
+
     CREATE TABLE IF NOT EXISTS proy_consolidado (
       ie_id text NOT NULL,
       fecha date NOT NULL,

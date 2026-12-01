@@ -63,10 +63,10 @@ export class MonthlySubmissionController {
     @Req() req: any,
     @Param("institution") institution: string,
     @Param("period") period: string,
-    @Body() body: { motivo?: unknown },
+    @Body() body: { motivo?: unknown; numero_version?: unknown },
   ) {
     const actor = await this.extractActor(req, institution);
-    return await this.submissionService.observeSubmission(actor, institution, period, body?.motivo);
+    return await this.submissionService.observeSubmission(actor, institution, period, body?.motivo, body?.numero_version);
   }
 
   @Get(":institution/:period/version")

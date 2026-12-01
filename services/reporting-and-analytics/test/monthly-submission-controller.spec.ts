@@ -115,9 +115,9 @@ describe("MonthlySubmissionController R2 routes (specs/004)", () => {
 
   it("observes with the actor from the token, ignoring identity headers", async () => {
     const req = { headers: { ...auth(21, "ESPECIALISTA_UGEL", null), "x-user-role": "ADMINISTRADOR" } };
-    await controller.observe(req, "IE-001", "2026-11", { motivo: "Revisar D-002" });
+    await controller.observe(req, "IE-001", "2026-11", { motivo: "Revisar D-002", numero_version: 1 });
     expect(service.observeSubmission).toHaveBeenCalledWith(
-      { id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "IE-001", "2026-11", "Revisar D-002",
+      { id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "IE-001", "2026-11", "Revisar D-002", 1,
     );
   });
 

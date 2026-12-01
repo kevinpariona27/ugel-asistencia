@@ -210,6 +210,7 @@ export class MonthlySubmissionService {
     institution: string,
     period: string,
     motivo: unknown,
+    expectedVersion: unknown,
   ): Promise<{ submission: MonthlySubmissionRecord }> {
     if (!UGEL_ROLES.has(actor.role)) {
       throw new ForbiddenException("Solo Personal de la UGEL puede observar una remisión.");
@@ -219,6 +220,10 @@ export class MonthlySubmissionService {
       throw new BadRequestException("El motivo de la observación debe tener entre 3 y 500 caracteres.");
     }
     if (!PERIOD.test(period)) throw new BadRequestException("Periodo inválido; use AAAA-MM.");
+    // The reviewer names the version they reviewed, so a stale screen cannot observe a newer, unreviewed one.
+    if (!Number.isInteger(expectedVersion) || (expectedVersion as number) < 1) {
+      throw new BadRequestException("Indique el número de versión revisada (numero_version).");
+    }
 
     const client = await this.pool.connect();
     try {
@@ -232,6 +237,9 @@ export class MonthlySubmissionService {
       if (!current) throw new NotFoundException("No existe una remisión para esta institución y periodo.");
       if (current.estado !== "REMITIDO") {
         throw new ConflictException("La remisión ya está observada; espere la nueva versión del director.");
+      }
+      if (current.numero_version !== expectedVersion) {
+        throw new ConflictException("La remisión cambió de versión; actualice el seguimiento antes de observar.");
       }
       const updated = await client.query<MonthlySubmissionRecord>(
         `UPDATE remisiones_mensuales SET estado = 'OBSERVADO', observacion = $1

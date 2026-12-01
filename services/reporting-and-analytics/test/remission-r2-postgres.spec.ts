@@ -66,10 +66,10 @@ acceptance("specs/004 remission R2 using local PostgreSQL", () => {
     const first = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1 });
     expect(first.status).toBe("created");
 
-    const observed = await service.observeSubmission(specialist, "IE-001", period, "Falta justificar D-002");
+    const observed = await service.observeSubmission(specialist, "IE-001", period, "Falta justificar D-002", 1);
     expect(observed.submission).toMatchObject({ estado: "OBSERVADO", observacion: "Falta justificar D-002" });
 
-    await expect(service.observeSubmission(specialist, "IE-001", period, "Otra vez")).rejects.toMatchObject({ status: 409 });
+    await expect(service.observeSubmission(specialist, "IE-001", period, "Otra vez", 1)).rejects.toMatchObject({ status: 409 });
     await expect(service.submitMonthlyClose(director, { institution: "IE-001", period, version: v1 }))
       .rejects.toMatchObject({ status: 409 });
 
@@ -80,6 +80,8 @@ acceptance("specs/004 remission R2 using local PostgreSQL", () => {
 
     const replay = await service.submitMonthlyClose(director, { institution: "IE-001", period, version: v2 });
     expect(replay).toMatchObject({ status: "replayed", receipt: second.receipt });
+    // A stale observation of version 1 must not land on the unreviewed version 2.
+    await expect(service.observeSubmission(specialist, "IE-001", period, "Obsoleta", 1)).rejects.toMatchObject({ status: 409 });
 
     const detail = await service.getSubmission(director, "IE-001", period);
     expect(detail.versions.map((v) => [v.numero_version, v.version, v.receipt]))
@@ -91,8 +93,8 @@ acceptance("specs/004 remission R2 using local PostgreSQL", () => {
 
   it("lets only one of two concurrent observations win", async () => {
     const results = await Promise.allSettled([
-      service.observeSubmission(specialist, "IE-001", period, "Primera"),
-      service.observeSubmission({ ...specialist, id: "22" }, "IE-001", period, "Segunda"),
+      service.observeSubmission(specialist, "IE-001", period, "Primera", 2),
+      service.observeSubmission({ ...specialist, id: "22" }, "IE-001", period, "Segunda", 2),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;

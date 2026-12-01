@@ -52,7 +52,7 @@ describe("MonthlySubmissionService R2", () => {
 
   describe("observeSubmission", () => {
     it("moves a REMITIDO close to OBSERVADO and records actor, reason and version in history", async () => {
-      const result = await service.observeSubmission(specialist, "IE-001", "2026-11", "  Falta justificar D-002  ");
+      const result = await service.observeSubmission(specialist, "IE-001", "2026-11", "  Falta justificar D-002  ", 1);
       expect(result.submission.estado).toBe("OBSERVADO");
       const update = client.query.mock.calls.find(([sql]: [string]) => /^\s*UPDATE remisiones_mensuales/.test(sql));
       expect(update[0]).toMatch(/estado = 'OBSERVADO'/);
@@ -61,6 +61,19 @@ describe("MonthlySubmissionService R2", () => {
       expect(history[0]).toMatch(/'OBSERVED'/);
       expect(history[1]).toEqual([10, "21", "ESPECIALISTA_UGEL", "Falta justificar D-002", 1]);
       expect(client.query).toHaveBeenCalledWith("COMMIT");
+    });
+
+    it("returns 409 without writes when the observed version is no longer the current one", async () => {
+      row = current({ numero_version: 2, version: v2 });
+      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Motivo válido", 1))
+        .rejects.toThrow(ConflictException);
+      expect(writes(client)).toEqual([]);
+    });
+
+    it.each([undefined, 0, "1", 1.5])("rejects expected version %j with 400 before any write", async (expected) => {
+      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Motivo válido", expected))
+        .rejects.toThrow(BadRequestException);
+      expect(pool.connect).not.toHaveBeenCalled();
     });
 
     it("rejects directors before touching the database", async () => {
@@ -75,14 +88,14 @@ describe("MonthlySubmissionService R2", () => {
 
     it("returns 404 without writes when the close was never submitted", async () => {
       row = undefined;
-      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Motivo válido")).rejects.toThrow(NotFoundException);
+      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Motivo válido", 1)).rejects.toThrow(NotFoundException);
       expect(writes(client)).toEqual([]);
       expect(client.query).toHaveBeenCalledWith("ROLLBACK");
     });
 
     it("returns 409 without writes when the close is already OBSERVADO", async () => {
       row = current({ estado: "OBSERVADO", observacion: "Previa" });
-      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Otra vez")).rejects.toThrow(ConflictException);
+      await expect(service.observeSubmission(specialist, "IE-001", "2026-11", "Otra vez", 1)).rejects.toThrow(ConflictException);
       expect(writes(client)).toEqual([]);
     });
   });

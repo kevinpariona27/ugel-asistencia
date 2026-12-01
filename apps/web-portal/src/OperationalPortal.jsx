@@ -507,12 +507,12 @@ function ObservePanel({ item, onObserve, onClose }) {
   );
 }
 
-function TrackingTable({ tracking, onStartObserve }) {
+function TrackingTable({ tracking, error, onStartObserve }) {
   return (
     <section aria-labelledby="tracking-heading">
       <h3 id="tracking-heading">Seguimiento de cierres</h3>
       <p className="portal-subtitle">Incluye las II.EE. con datos de asistencia o remisión en el periodo.</p>
-      {tracking.length === 0 ? (
+      {error ? <div className="alert-box error" role="alert">{error}</div> : tracking.length === 0 ? (
         <div className="empty-state">No hay instituciones con datos ni remisiones en este periodo.</div>
       ) : (
         <div className="table-scroll" tabIndex={0} role="region" aria-label="Seguimiento de cierres (desplazable)">
@@ -550,6 +550,7 @@ export function PersonalOperationalView({
   submissions = [],
   pending = [],
   tracking = [],
+  trackingError = null,
   observing = null,
   onStartObserve,
   onObserve,
@@ -592,7 +593,7 @@ export function PersonalOperationalView({
             <DecisionPanel key={selected.id} item={selected} onDecide={onDecide} onClose={() => onSelect?.(null)} />
           ) : (
             <>
-              <TrackingTable tracking={tracking} onStartObserve={onObserve ? (onStartObserve ?? (() => {})) : undefined} />
+              <TrackingTable tracking={tracking} error={trackingError} onStartObserve={onObserve ? (onStartObserve ?? (() => {})) : undefined} />
               <section aria-labelledby="pending-heading">
                 <h3 id="pending-heading">Justificaciones pendientes</h3>
                 {pending.length === 0 ? (
@@ -746,10 +747,15 @@ function AuthenticatedPortal({ session, onExit }) {
         fetch(`${base}?period=${encodeURIComponent(period)}`, { signal, headers: auth }).then((r) => readJson(r, "No se pudo consultar la bandeja.")),
         fetch(`${ENGINE_BASE}/api/v1/justifications/pending?periodo=${encodeURIComponent(period)}`, { signal, headers: auth })
           .then((r) => readJson(r, "No se pudieron consultar las justificaciones pendientes.")),
+        // A tracking failure is shown in its own table and does not hide the inbox.
         fetch(`${base}/tracking?period=${encodeURIComponent(period)}`, { signal, headers: auth })
-          .then((r) => readJson(r, "No se pudo consultar el seguimiento de cierres.")),
+          .then((r) => readJson(r, "No se pudo consultar el seguimiento de cierres."))
+          .catch((failure) => {
+            if (signal.aborted) throw failure;
+            return { error: failure.message };
+          }),
       ]);
-      return { submissions, pending, tracking: tracking?.institutions };
+      return { submissions, pending, tracking: tracking?.institutions, trackingError: tracking?.error ?? null };
     }
     (isDirector ? loadDirector() : loadPersonal())
       .then((data) => { if (!signal.aborted) setResult({ period, refresh, data }); })
@@ -815,12 +821,14 @@ function AuthenticatedPortal({ session, onExit }) {
     const response = await fetch(url, {
       method: "POST",
       headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ motivo }),
+      body: JSON.stringify({ motivo, numero_version: item.numero_version }),
     });
     if (response.status === 409) {
+      // The panel closes, so the reason goes to the page notice instead of the unmounted form.
       setObserving(null);
+      setNotice(`No se registró la observación de ${item.institution}: la remisión cambió de estado o de versión. El seguimiento se actualizó.`);
       setRefresh((count) => count + 1);
-      throw new Error("La remisión ya no está en estado Remitido. El seguimiento se actualizó.");
+      return;
     }
     await readJson(response, "No se pudo registrar la observación.");
     setNotice(`Remisión de ${item.institution} observada. El director deberá remitir una nueva versión.`);
@@ -887,7 +895,7 @@ function AuthenticatedPortal({ session, onExit }) {
           error={current?.forbidden ? null : current?.error} notice={notice}
           submissions={Array.isArray(current?.data?.submissions) ? current.data.submissions : []}
           pending={Array.isArray(current?.data?.pending) ? current.data.pending : []}
-          tracking={Array.isArray(current?.data?.tracking) ? current.data.tracking : []}
+          tracking={Array.isArray(current?.data?.tracking) ? current.data.tracking : []} trackingError={current?.data?.trackingError}
           observing={observing} onStartObserve={(row) => { setNotice(null); setObserving(row); }} onObserve={observe}
           selected={selected} onSelect={(item) => { setNotice(null); setSelected(item); }} onDecide={decide}
           onPeriodChange={changePeriod} onRefresh={() => setRefresh((count) => count + 1)} />

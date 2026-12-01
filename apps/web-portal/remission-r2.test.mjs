@@ -92,3 +92,13 @@ test("Personal observes with a required reason and confirmation (SR-3, SR-7)", a
   assert.match(html, /<textarea[^>]*required=""[^>]*minLength="3"|<textarea[^>]*minLength="3"[^>]*required=""/);
   assert.match(html, /Volver al seguimiento/);
 });
+
+test("a tracking failure is shown in its table without hiding the inbox", async () => {
+  const html = await render("PersonalOperationalView", {
+    period: "2026-11", onObserve: () => {}, tracking: [], trackingError: "No se pudo consultar el seguimiento de cierres.",
+    pending: [{ id: 7, ieId: "IE-001", docentePin: "D-001", fecha: "2026-11-19", motivo: "Cita", estado: "PENDIENTE" }],
+  });
+  assert.match(html, /No se pudo consultar el seguimiento de cierres/);
+  assert.match(html, /Justificaciones pendientes/);
+  assert.match(html, /D-001/);
+});

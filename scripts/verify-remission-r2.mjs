@@ -104,9 +104,9 @@ async function verify() {
   await call(reporting, observePath, { token: otherDirector, method: "POST", status: 403, label: "cross-IE observation", body: { motivo: "No corresponde" } });
   await call(reporting, observePath, { token: staff, method: "POST", status: 400, label: "observation without reason", body: { motivo: "  " } });
   const reason = `Justificar la inasistencia de ${PIN} del ${date}`;
-  const observed = await call(reporting, observePath, { token: staff, method: "POST", status: 201, label: "observation", body: { motivo: reason } });
+  const observed = await call(reporting, observePath, { token: staff, method: "POST", status: 201, label: "observation", body: { motivo: reason, numero_version: 1 } });
   check(observed?.submission?.estado === "OBSERVADO", `close not OBSERVADO: ${JSON.stringify(observed)}`);
-  await call(reporting, observePath, { token: staff, method: "POST", status: 409, label: "second observation", body: { motivo: "Otra observación" } });
+  await call(reporting, observePath, { token: staff, method: "POST", status: 409, label: "second observation", body: { motivo: "Otra observación", numero_version: 1 } });
   const seen = await call(reporting, detailPath, { token: director, label: "director reads the observation" });
   check(seen.submission.estado === "OBSERVADO" && seen.submission.observacion === reason, "director must see the observation reason");
   await call(reporting, detailPath, { token: otherDirector, status: 403, label: "cross-IE detail" });
@@ -146,6 +146,9 @@ async function verify() {
   const finalTracking = await call(reporting, trackingPath, { token: staff, label: "final tracking" });
   check(finalTracking.institutions.some((i) => i.institution === IE && i.estado === "REMITIDO" && i.numero_version === 2),
     "tracking must show IE-001 REMITIDO at version 2");
+  await call(reporting, observePath, {
+    token: staff, method: "POST", status: 409, label: "stale observation of version 1", body: { motivo: "Pantalla desactualizada", numero_version: 1 },
+  });
   console.log(`R2: version 2 remitted (${second.receipt}); versions 1 and 2 readable with ordered history`);
   console.log("R2: PASS — observation, correction and new version verified; access rules enforced");
 }
