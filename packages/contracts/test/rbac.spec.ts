@@ -99,6 +99,12 @@ describe("authorize: RBAC matrix from institution-directory design", () => {
     expect(authorize(especialista, "REPLICA_SINCRONIZAR").status).toBe(200);
     expect(authorize(admin, "REPLICA_SINCRONIZAR").status).toBe(200);
     expect(authorize(director1, "REPLICA_SINCRONIZAR").status).toBe(403);
+    // IE comparison is exact: a case variant of the own IE is another IE.
+    expect(authorize(director1, "REPLICA_LEER", "ie-001").status).toBe(403);
+    for (const other of [docente1, responsable1]) {
+      expect(authorize(other, "REPLICA_LEER", "IE-001").status).toBe(403);
+      expect(authorize(other, "REPLICA_SINCRONIZAR").status).toBe(403);
+    }
   });
 
   it("denies DOCENTE until the user-teacher link exists (out of scope)", () => {
