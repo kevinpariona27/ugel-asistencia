@@ -15,6 +15,9 @@ import { consolidateDay } from "./consolidation";
 import { RulesEngine, type JornadaLaboral, type PermisoContext } from "./rules-engine";
 import { OutboxService } from "./outbox.service";
 
+/** Period of the background outbox drain (ms). */
+const OUTBOX_DRAIN_MS = Number(process.env.OUTBOX_DRAIN_MS ?? 2000);
+
 /**
  * Consumidor transaccional de AttendanceEvent (I-3):
  * - Evalúa reglas de asistencia y tolerancias conforme a R.S.G. 326-2017-MINEDU.
@@ -27,6 +30,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
   private connection?: AmqpConnectionManager;
   private channel?: ChannelWrapper;
   private readonly rulesEngine = new RulesEngine();
+  private drainTimer?: NodeJS.Timeout;
 
   constructor(@Inject(OutboxService) private readonly outbox: OutboxService) {}
 
@@ -49,6 +53,13 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
         await ch.bindQueue(QUEUE_ENGINE_ATTENDANCE, EXCHANGE_EVENTS, ROUTING_ATTENDANCE);
       },
     });
+
+    // Events queued outside marking processing (e.g. a decision on a justification, specs/003 SR-4)
+    // must not wait for the next mark: drain the outbox periodically too.
+    this.drainTimer = setInterval(() => {
+      if (this.channel) void this.outbox.drainPending(this.channel).catch((err) => console.error("[engine] outbox drain failed:", err));
+    }, OUTBOX_DRAIN_MS);
+    this.drainTimer.unref?.();
 
     await this.channel.consume(
       QUEUE_ENGINE_ATTENDANCE,
@@ -218,6 +229,7 @@ export class EngineConsumer implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
+    if (this.drainTimer) clearInterval(this.drainTimer);
     this.connection?.close();
   }
 }

@@ -21,33 +21,18 @@ test("dashboard distinguishes missing data from a recorded zero without shifting
   }
 });
 
-test("director demo shows pending work and makes its read-only scope explicit", async () => {
+test("the portal shows no simulated roles or demo cases, and the live dashboard needs a session (spec: no role selector)", async () => {
   const vite = await createServer({ optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } });
   try {
-    const { DirectorQueue } = await vite.ssrLoadModule("/src/DirectorQueue.jsx");
-    const html = renderToStaticMarkup(React.createElement(DirectorQueue));
-    assert.match(html, /Datos sintéticos/);
-    assert.match(html, /Omisión de ingreso/);
-    assert.match(html, /Revisar la justificación/);
-    assert.match(html, /Evidencia disponible/);
-    assert.doesNotMatch(html, /Incidencia resuelta de prueba/);
+    const { default: App, Dashboard } = await vite.ssrLoadModule("/src/App.jsx");
+    const page = renderToStaticMarkup(React.createElement(App));
+    assert.match(page, /Iniciar sesión/);
+    assert.doesNotMatch(page, /Rol simulado|Datos sintéticos · Solo lectura|simulación/);
+    assert.doesNotMatch(page, /Monitoreo consolidado/);
+    const dashboard = renderToStaticMarkup(React.createElement(Dashboard, { ies: [], status: "ready", connected: false }));
+    assert.match(dashboard, /Monitoreo consolidado/);
+    assert.doesNotMatch(dashboard, /Rol simulado|Datos sintéticos/);
   } finally {
     await vite.close();
   }
-});
-
-test("synthetic workflow rejects the wrong actor and repeat submissions", async () => {
-  const { transition } = await import("./src/demoWorkflow.mjs");
-  const initial = { status: "draft", history: [] };
-  const at = "2026-11-19T15:00:00Z";
-  assert.equal(transition(initial, "submit", "Personal", at), initial);
-  assert.equal(transition(initial, "resolve", "Personal", at), initial);
-  const submitted = transition(initial, "submit", "Director", at);
-  assert.equal(submitted.status, "submitted");
-  assert.deepEqual(submitted.history, [{ actor: "Director", at, action: "submit" }]);
-  assert.equal(transition(submitted, "submit", "Director", at), submitted);
-  assert.equal(transition(submitted, "resolve", "Director", at), submitted);
-  const resolved = transition(submitted, "resolve", "Personal", at);
-  assert.equal(resolved.status, "resolved");
-  assert.deepEqual(resolved.history.at(-1), { actor: "Personal", at, action: "resolve" });
 });

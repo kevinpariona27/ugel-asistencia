@@ -34,13 +34,14 @@ const audits = () => query.mock.calls
     return Array.from({ length: values.length / 8 }, (_, i) => values.slice(i * 8, i * 8 + 8));
   });
 
+const decide = vi.fn();
 async function withApp(run: (call: (method: string, path: string, token?: string, body?: object) => Promise<Response>) => Promise<void>) {
-  const resolve = vi.fn().mockResolvedValue(undefined);
+  const resolve = decide.mockReset().mockResolvedValue({ id: 5, estado: "APROBADO" });
   @Module({
     controllers: [AttendanceController],
     providers: [
       { provide: DiscountEngine, useValue: { calcularDescuentoDocente: vi.fn().mockResolvedValue({}) } },
-      { provide: PermissionsService, useValue: { registrarPermiso: vi.fn().mockResolvedValue(1), justificarOmision: vi.fn().mockResolvedValue({}), resolverSolicitudConRol: resolve } },
+      { provide: PermissionsService, useValue: { registrarPermiso: vi.fn().mockResolvedValue(1), justificarOmision: vi.fn().mockResolvedValue({}), decidirSolicitud: resolve } },
       { provide: ReplicaService, useValue: { syncFromDirectory: vi.fn(), checkStaleness: vi.fn().mockResolvedValue({}) } },
     ],
   })
@@ -94,6 +95,20 @@ it("limits replica operations to ADMINISTRADOR, opens roster and sync to staff, 
     expect((await call("GET", "/replica/docentes/IE-001", admin)).status).toBe(200);
     expect((await call("POST", "/permissions/5/resolve", staff, { decision: "APROBADO" })).status).toBe(201);
     expect((await call("POST", "/permissions/5/resolve", bearer(5, "DIRECTOR_IE", "IE-001"), { decision: "APROBADO" })).status).toBe(403);
+  });
+});
+
+it("routes justification decisions with the actor taken from the token, never from the body (specs/003 SR-1)", async () => {
+  await withApp(async (call) => {
+    const path = "/justifications/5/decision";
+    const body = { decision: "APROBADO", motivo: "Constancia presentada", actorId: "999", role: "ADMINISTRADOR" };
+    expect((await call("POST", path, undefined, body)).status).toBe(401);
+    expect((await call("POST", path, bearer(5, "DIRECTOR_IE", "IE-001"), body)).status).toBe(403);
+    expect(decide).not.toHaveBeenCalled();
+    const response = await call("POST", path, bearer(3, "ESPECIALISTA_UGEL", null), body);
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({ id: "3", role: "ESPECIALISTA_UGEL" }), 5, "APROBADO", "Constancia presentada");
   });
 });
 

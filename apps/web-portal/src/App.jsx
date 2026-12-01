@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { OperationalPortal } from "./OperationalPortal.jsx";
-import { DirectorQueue } from "./DirectorQueue.jsx";
-import { WorkflowDemo } from "./WorkflowDemo.jsx";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:3004";
 const localTime = new Intl.DateTimeFormat("es-PE", {
@@ -13,7 +11,20 @@ function displayTime(value) {
   return value && Number.isFinite(date.getTime()) ? localTime.format(date) : "No disponible";
 }
 
+/** UGEL-wide monitoring: only UGEL staff and administrators hold DASHBOARD_UGEL (specs/002). */
+const canMonitor = (user) => user?.rol === "ESPECIALISTA_UGEL" || user?.rol === "ADMINISTRADOR";
+
 export default function App() {
+  return (
+    <main>
+      <h1>UGEL Huamanga — Sistema de Asistencia</h1>
+      <OperationalPortal secondary={(session) => (canMonitor(session.user) ? <LiveDashboard token={session.token} /> : null)} />
+    </main>
+  );
+}
+
+/** Polls the UGEL dashboard and listens to the live socket with the signed-in session's token. */
+export function LiveDashboard({ token }) {
   const [ies, setIes] = useState([]);
   const [status, setStatus] = useState("loading");
   const [connected, setConnected] = useState(false);
@@ -24,7 +35,9 @@ export default function App() {
     let refreshTimer, retryTimer, socket;
     async function refresh() {
       try {
-        const response = await fetch(`${API_BASE}/api/v1/dashboards/ugel`, { signal: lifetime.signal });
+        const response = await fetch(`${API_BASE}/api/v1/dashboards/ugel`, {
+          signal: lifetime.signal, headers: { Authorization: `Bearer ${token}` },
+        });
         if (!response.ok) throw new Error("Dashboard request failed");
         const data = await response.json();
         if (!Array.isArray(data.ies)) throw new Error("Invalid dashboard payload");
@@ -40,6 +53,8 @@ export default function App() {
     function connect() {
       const url = new URL("/ws/attendance", new URL(API_BASE, window.location.href));
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      // Browsers cannot set headers on WebSocket; reporting accepts the token as a query parameter.
+      url.searchParams.set("token", token);
       socket = new WebSocket(url);
       socket.onopen = () => setConnected(true);
       socket.onerror = () => setConnected(false);
@@ -67,25 +82,20 @@ export default function App() {
       clearTimeout(retryTimer);
       socket?.close();
     };
-  }, []);
+  }, [token]);
 
   return <Dashboard {...{ ies, status, connected, event }} />;
 }
 
 export function Dashboard({ ies, status, connected, event }) {
   return (
-    <main>
-      <h1>UGEL Huamanga — Sistema de Asistencia</h1>
+    <section className="dashboard-secondary" aria-labelledby="monitoring-heading">
+      <h2 id="monitoring-heading">Monitoreo consolidado de II.EE.</h2>
       <p className="live">Canal en vivo: <strong>{connected ? "Conectado" : "Sin conexión"}</strong>
         {event && <> · Último evento: {event.ieId} · {displayTime(event.time)}</>}
       </p>
-
-      {/* Portal Operativo Real Persistente (T3 / S1-S4, S11) */}
-      <OperationalPortal />
-
-      <section className="dashboard-secondary">
-        <h2>Monitoreo consolidado de II.EE.</h2>
-        {status === "error" && <p role="status">{ies.length ? "No se pudo actualizar; se muestran los últimos datos disponibles." : "No se pudo cargar la asistencia."}</p>}
+      {status === "error" && <p role="status">{ies.length ? "No se pudo actualizar; se muestran los últimos datos disponibles." : "No se pudo cargar la asistencia."}</p>}
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Monitoreo consolidado (desplazable)">
         <table>
           <thead><tr>
             <th>II.EE.</th><th>Fecha</th><th>Presentes</th><th>Faltas</th><th>Total</th><th>Actualización (Lima)</th>
@@ -108,11 +118,7 @@ export function Dashboard({ ies, status, connected, event }) {
             )}
           </tbody>
         </table>
-
-        {/* Componentes de simulación previa */}
-        <DirectorQueue />
-        <WorkflowDemo />
-      </section>
-    </main>
+      </div>
+    </section>
   );
 }

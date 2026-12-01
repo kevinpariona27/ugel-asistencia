@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { readActor, type Resource } from "@ugel/contracts";
 import { enforce, type AccessRequest } from "./access";
 import { PermissionsService, type PermisoSolicitud, type JustificacionOmisionSolicitud } from "./permissions.service";
@@ -45,6 +45,7 @@ const OperationGuard = unscopedGuard("OPERACION");
 // The roster carries teachers' personal data: granted reads are audited.
 const ReplicaReadGuard = accessGuard("REPLICA_LEER", "params", { auditGranted: true });
 const ReplicaSyncGuard = unscopedGuard("REPLICA_SINCRONIZAR");
+const JustificationReadGuard = accessGuard("JUSTIFICACIONES_VER", "params", { auditGranted: true });
 
 @Controller("api/v1")
 export class AttendanceController {
@@ -69,17 +70,30 @@ export class AttendanceController {
     return await this.permissions.justificarOmision(body);
   }
 
+  /** Personal decides a pending justification with a mandatory reason (specs/003 SR-2). */
+  @Post("justifications/:id/decision")
+  @UseGuards(PermissionResolveGuard)
+  @Header("Cache-Control", "no-store")
+  async decidirJustificacion(
+    @Param("id") id: string,
+    @Body() body: { decision?: unknown; motivo?: unknown },
+    @Req() req: any,
+  ) {
+    const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
+    return await this.permissions.decidirSolicitud(actor, Number(id), body?.decision, body?.motivo);
+  }
+
+  /** Legacy route for permissions and justifications; same rules as the decision route. */
   @Post("permissions/:id/resolve")
   @UseGuards(PermissionResolveGuard)
   @Header("Cache-Control", "no-store")
   async resolver(
     @Param("id") id: string,
-    @Body() body: { decision: "APROBADO" | "RECHAZADO"; motivo?: string },
+    @Body() body: { decision?: unknown; motivo?: unknown },
     @Req() req: any,
   ) {
     const actor = readActor(req.headers?.authorization)!; // validated by PermissionResolveGuard
-    await this.permissions.resolverSolicitudConRol(actor, Number(id), body.decision, actor.id, body.motivo);
-    return { id: Number(id), estado: body.decision };
+    return await this.permissions.decidirSolicitud(actor, Number(id), body?.decision, body?.motivo);
   }
 
   @Get("discounts/:ieId/:periodo/:docentePin")
@@ -91,6 +105,30 @@ export class AttendanceController {
     @Param("docentePin") docentePin: string,
   ) {
     return await this.discounts.calcularDescuentoDocente(periodo, ieId, docentePin);
+  }
+
+  /** Monthly closing of one IE: incidences, their justification and pending count (specs/003 SR-5). */
+  @Get("incidences/:ieId/month/:periodo")
+  @UseGuards(MarkingReadGuard)
+  @Header("Cache-Control", "no-store")
+  async incidenciasDelMes(@Param("ieId") ieId: string, @Param("periodo") periodo: string) {
+    return await this.permissions.incidenciasDelMes(ieId, periodo);
+  }
+
+  /** Pending omission justifications for Personal (UGEL approvers only). */
+  @Get("justifications/pending")
+  @UseGuards(PermissionResolveGuard)
+  @Header("Cache-Control", "no-store")
+  async justificacionesPendientes(@Query("periodo") periodo?: string) {
+    return await this.permissions.justificacionesPendientes(periodo);
+  }
+
+  /** Omission justifications of one IE and month with their decision history. */
+  @Get("justifications/:ieId/:periodo")
+  @UseGuards(JustificationReadGuard)
+  @Header("Cache-Control", "no-store")
+  async justificacionesDelMes(@Param("ieId") ieId: string, @Param("periodo") periodo: string) {
+    return await this.permissions.justificacionesDelMes(ieId, periodo);
   }
 
   @Get("incidences/:ieId/:fecha")
