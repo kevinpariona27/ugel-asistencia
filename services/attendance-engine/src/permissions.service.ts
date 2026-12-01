@@ -156,7 +156,7 @@ export class PermissionsService {
     const [marks, closing] = await Promise.all([
       this.getDb().query(
         `SELECT to_char(device_timestamp AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS fecha,
-                to_char(device_timestamp AT TIME ZONE 'America/Lima', 'HH24:MI') AS hora, type, status
+                to_char(device_timestamp AT TIME ZONE 'America/Lima', 'HH24:MI:SS') AS hora, type, status
          FROM marcaciones
          WHERE ie_id = $1 AND user_pin = $2
            AND to_char(device_timestamp AT TIME ZONE 'America/Lima', 'YYYY-MM') = $3

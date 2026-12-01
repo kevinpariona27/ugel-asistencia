@@ -200,7 +200,7 @@ function IncidencesPanel({ closing, onJustify, onJustified, confirmJustify = fal
 }
 
 const MARK_TYPES = { IN: "Entrada", OUT: "Salida" };
-const MARK_STATES = { ACCEPTED: "Aceptada", REJECTED: "Rechazada" };
+const MARK_STATES = { ACCEPTED: "Aceptada", REJECTED: "Rechazada", FOR_REVIEW: "En revisión", QUARANTINED: "En cuarentena" };
 
 /** specs/006 SR-3/SR-6: a linked teacher's own marks and incidences, with the 24 h justification. */
 export function TeacherOperationalView({
