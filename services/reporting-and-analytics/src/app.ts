@@ -51,6 +51,24 @@ export class MonthlySubmissionController {
     return await this.submissionService.submitMonthlyClose(actor, body);
   }
 
+  /** specs/004 SR-2: close state of every known IE for a period (UGEL staff only, checked in the service). */
+  @Get("tracking")
+  async tracking(@Req() req: any, @Query("period") period: string) {
+    return await this.submissionService.trackSubmissions(await this.extractActor(req), period);
+  }
+
+  /** specs/004 SR-3: UGEL staff observe a submitted close with a mandatory reason. */
+  @Post(":institution/:period/observation")
+  async observe(
+    @Req() req: any,
+    @Param("institution") institution: string,
+    @Param("period") period: string,
+    @Body() body: { motivo?: unknown },
+  ) {
+    const actor = await this.extractActor(req, institution);
+    return await this.submissionService.observeSubmission(actor, institution, period, body?.motivo);
+  }
+
   @Get(":institution/:period/version")
   async getVersion(@Req() req: any, @Param("institution") institution: string, @Param("period") period: string) {
     return { report: await this.submissionService.getAvailableVersion(await this.extractActor(req, institution), institution, period) };

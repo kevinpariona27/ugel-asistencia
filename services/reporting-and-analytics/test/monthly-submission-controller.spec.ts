@@ -105,3 +105,34 @@ it("returns available version metadata only through the scoped authenticated loo
   await expect(controller.getVersion({ headers: {} }, "IE-001", "2026-11")).rejects.toMatchObject({ status: 401 });
   expect(getAvailableVersion).toHaveBeenCalledTimes(1);
 });
+
+describe("MonthlySubmissionController R2 routes (specs/004)", () => {
+  const service = {
+    observeSubmission: vi.fn().mockResolvedValue({ submission: { estado: "OBSERVADO" } }),
+    trackSubmissions: vi.fn().mockResolvedValue({ period: "2026-11", institutions: [] }),
+  };
+  const controller = new MonthlySubmissionController(service as unknown as MonthlySubmissionService);
+
+  it("observes with the actor from the token, ignoring identity headers", async () => {
+    const req = { headers: { ...auth(21, "ESPECIALISTA_UGEL", null), "x-user-role": "ADMINISTRADOR" } };
+    await controller.observe(req, "IE-001", "2026-11", { motivo: "Revisar D-002" });
+    expect(service.observeSubmission).toHaveBeenCalledWith(
+      { id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "IE-001", "2026-11", "Revisar D-002",
+    );
+  });
+
+  it("rejects an anonymous observation with 401 and a director of another IE with 403", async () => {
+    service.observeSubmission.mockClear();
+    await expect(controller.observe({ headers: {} }, "IE-001", "2026-11", { motivo: "x" }))
+      .rejects.toMatchObject({ status: 401 });
+    await expect(controller.observe({ headers: auth(12, "DIRECTOR_IE", "IE-002") }, "IE-001", "2026-11", { motivo: "x" }))
+      .rejects.toMatchObject({ status: 403 });
+    expect(service.observeSubmission).not.toHaveBeenCalled();
+  });
+
+  it("passes the tracking period with the token actor and rejects anonymous reads", async () => {
+    await controller.tracking({ headers: auth(21, "ESPECIALISTA_UGEL", null) }, "2026-11");
+    expect(service.trackSubmissions).toHaveBeenCalledWith({ id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "2026-11");
+    await expect(controller.tracking({ headers: {} }, "2026-11")).rejects.toMatchObject({ status: 401 });
+  });
+});
