@@ -28,7 +28,9 @@ services:
     ports:
       - "5672:5672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Run as the rabbitmq user: a root healthcheck creates a root-owned .erlang.cookie
+      # before the broker starts, and the broker then fails with eacces.
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -129,6 +131,7 @@ services:
     command: sh -c "corepack enable && pnpm install --prefer-offline && pnpm --filter @ugel/institution-directory start"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ugel}:${POSTGRES_PASSWORD:-ugel_dev_only}@postgres:5432/directory
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://ugel:ugel_dev_only@rabbitmq:5672}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       # Dev-only defaults: set real values outside local development. The services have no built-in fallback.
       JWT_SECRET: ${JWT_SECRET:-dev_only_jwt_secret_change_me_0123456789abcd}
@@ -151,6 +154,8 @@ services:
       start_period: 30s
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   reporting:
