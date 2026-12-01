@@ -90,6 +90,17 @@ describe("authorize: RBAC matrix from institution-directory design", () => {
     expect(authorize(especialista, "OPERACION").status).toBe(403);
   });
 
+  it("lets directors read their own IE replica and UGEL staff read and sync any (decision 2026-11-30)", () => {
+    expect(authorize(director1, "REPLICA_LEER", "IE-001").status).toBe(200);
+    expect(authorize(director1, "REPLICA_LEER", "IE-002").status).toBe(403);
+    expect(authorize(especialista, "REPLICA_LEER", "IE-093").status).toBe(200);
+    expect(authorize(admin, "REPLICA_LEER", "IE-001").status).toBe(200);
+    expect(authorize(docente1, "REPLICA_LEER", "IE-001").status).toBe(403);
+    expect(authorize(especialista, "REPLICA_SINCRONIZAR").status).toBe(200);
+    expect(authorize(admin, "REPLICA_SINCRONIZAR").status).toBe(200);
+    expect(authorize(director1, "REPLICA_SINCRONIZAR").status).toBe(403);
+  });
+
   it("denies DOCENTE until the user-teacher link exists (out of scope)", () => {
     const resources: Resource[] = ["MARCACIONES", "PERMISOS_CREAR", "JUSTIFICACIONES_CREAR", "DASHBOARD_IE"];
     for (const r of resources) expect(authorize(docente1, r, "IE-001").status).toBe(403);

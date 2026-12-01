@@ -15,7 +15,9 @@ const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("../src/db", () => ({ getPool: () => ({ query }), ensureSchema: vi.fn() }));
 
 const secret = "fixture-only-secret-with-more-than-32-bytes";
-beforeEach(() => {
+beforeEach(async () => {
+  // Drain batched audit rows left by the previous test before resetting the mock.
+  await flushAccessAudits();
   vi.stubEnv("JWT_SECRET", secret);
   query.mockReset().mockResolvedValue({ rows: [] });
 });

@@ -13,7 +13,9 @@ const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("../src/db", () => ({ getPool: () => ({ query }) }));
 
 const secret = "synthetic-session-secret-for-audit-tests";
-beforeEach(() => {
+beforeEach(async () => {
+  // Drain batched audit rows left by the previous test before resetting the mock.
+  await flushAccessAudits();
   vi.stubEnv("JWT_SECRET", secret);
   query.mockReset().mockResolvedValue({ rows: [] });
 });
@@ -75,13 +77,18 @@ it("answers 403, not 401, to a valid DOCENTE or RESPONSABLE_IE token", async () 
   });
 });
 
-it("limits replica endpoints to ADMINISTRADOR and UGEL decisions to approvers", async () => {
+it("limits replica operations to ADMINISTRADOR, opens roster and sync to staff, and UGEL decisions to approvers", async () => {
   await withApp(async (call) => {
     const staff = bearer(3, "ESPECIALISTA_UGEL", null);
     const admin = bearer(4, "ADMINISTRADOR", null);
-    for (const [method, path] of [["GET", "/replica/status"], ["POST", "/replica/sync"], ["GET", "/replica/docentes/IE-001"], ["POST", "/replica/force-stale"]]) {
+    for (const [method, path] of [["GET", "/replica/status"], ["POST", "/replica/force-stale"]]) {
       expect((await call(method, path, staff, method === "POST" ? {} : undefined)).status, `${method} ${path}`).toBe(403);
     }
+    expect((await call("POST", "/replica/sync", staff, {})).status).toBe(201);
+    expect((await call("GET", "/replica/docentes/IE-001", staff)).status).toBe(200);
+    await flushAccessAudits();
+    // The roster holds teachers' personal data: granted reads are audited.
+    expect(audits().some((row) => row[4] === "/api/v1/replica/docentes/IE-001" && row[6] === true)).toBe(true);
     expect((await call("GET", "/replica/status", admin)).status).toBe(200);
     expect((await call("POST", "/replica/sync", admin, {})).status).toBe(201);
     expect((await call("GET", "/replica/docentes/IE-001", admin)).status).toBe(200);

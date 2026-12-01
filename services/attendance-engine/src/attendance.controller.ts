@@ -42,6 +42,9 @@ const JustificationCreateGuard = accessGuard("PERMISOS_CREAR", "body");
 const PermissionResolveGuard = unscopedGuard("PERMISOS_APROBAR");
 const MarkingReadGuard = accessGuard("MARCACIONES", "params", { auditGranted: true });
 const OperationGuard = unscopedGuard("OPERACION");
+// The roster carries teachers' personal data: granted reads are audited.
+const ReplicaReadGuard = accessGuard("REPLICA_LEER", "params", { auditGranted: true });
+const ReplicaSyncGuard = unscopedGuard("REPLICA_SINCRONIZAR");
 
 @Controller("api/v1")
 export class AttendanceController {
@@ -118,7 +121,7 @@ export class AttendanceController {
 
   /** Forzar sincronización manual de la réplica */
   @Post("replica/sync")
-  @UseGuards(OperationGuard)
+  @UseGuards(ReplicaSyncGuard)
   @Header("Cache-Control", "no-store")
   async triggerReplicaSync() {
     await this.replica.syncFromDirectory();
@@ -144,7 +147,7 @@ export class AttendanceController {
 
   /** Consulta de docentes en la réplica local de attendance-engine */
   @Get("replica/docentes/:ieId")
-  @UseGuards(OperationGuard)
+  @UseGuards(ReplicaReadGuard)
   @Header("Cache-Control", "no-store")
   async getReplicaDocentes(@Param("ieId") ieId: string) {
     const pool = getPool();

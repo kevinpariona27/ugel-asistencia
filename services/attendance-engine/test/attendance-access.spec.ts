@@ -79,23 +79,25 @@ it("applies signed institution scope before reading or writing attendance", asyn
 
     const roster = "/replica/docentes/IE-001";
     expect((await request(roster)).status).toBe(401);
+    // Replica roster: director of the IE, UGEL staff and admin (decision 2026-11-30); other IE denied.
     expect((await request(roster, other)).status).toBe(403);
-    expect((await request(roster, own)).status).toBe(403);
-    expect((await request(roster, staff)).status).toBe(403);
-    const response = await request(roster, admin);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(dataCalls().at(-1)?.[0]).not.toMatch(/\bdni\b|\bconsentimiento\b/i);
+    for (const token of [own, staff, admin]) {
+      const response = await request(roster, token);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(dataCalls().at(-1)?.[0]).not.toMatch(/\bdni\b|\bconsentimiento\b/i);
+    }
 
+    // Sync: UGEL staff and admin; replica status stays ADMINISTRADOR only.
     expect((await request("/replica/status")).status).toBe(401);
     expect((await request("/replica/sync", own, {})).status).toBe(403);
     expect(sync).not.toHaveBeenCalled();
     expect((await request("/replica/status", staff)).status).toBe(403);
-    expect((await request("/replica/sync", staff, {})).status).toBe(403);
-    expect(sync).not.toHaveBeenCalled();
+    expect((await request("/replica/sync", staff, {})).status).toBe(201);
+    expect(sync).toHaveBeenCalledTimes(1);
     expect((await request("/replica/status", admin)).status).toBe(200);
     expect((await request("/replica/sync", admin, {})).status).toBe(201);
-    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync).toHaveBeenCalledTimes(2);
 
     vi.stubEnv("ENABLE_TEST_HOOKS", undefined);
     expect((await request("/replica/force-stale", admin, { hours: 25 })).status).toBe(404);

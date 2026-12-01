@@ -2,7 +2,9 @@ import { readActor, type Actor, type Role } from "./operational-actor";
 
 /**
  * Resources of the RBAC matrix (spec repo: diseño-de-software/diseño-interno/institution-directory.md).
- * OPERACION covers replica, cache and alert endpoints (ADMINISTRADOR only, specs/002).
+ * OPERACION covers replica status, test hooks, cache and alert endpoints (ADMINISTRADOR only, specs/002).
+ * REPLICA_LEER / REPLICA_SINCRONIZAR open the engine replica roster and its sync to UGEL staff and
+ * to the director of the IE (user decision 2026-11-30, operational portal B01).
  */
 export type Resource =
   | "DASHBOARD_UGEL"
@@ -20,6 +22,8 @@ export type Resource =
   | "CONSENTIMIENTOS_GESTIONAR"
   | "REGLAS"
   | "AUDITORIA"
+  | "REPLICA_LEER"
+  | "REPLICA_SINCRONIZAR"
   | "OPERACION";
 
 /** "ALL" = any IE; "OWN" = only the actor's IE. Missing role = denied. */
@@ -48,6 +52,8 @@ const MATRIX: Record<Resource, Partial<Record<Role, Scope>>> = {
   CONSENTIMIENTOS_GESTIONAR: { ESPECIALISTA_UGEL: G, DIRECTOR_IE: O, ADMINISTRADOR: G },
   REGLAS: { ESPECIALISTA_UGEL: G, DIRECTOR_IE: O, ADMINISTRADOR: G },
   AUDITORIA: { ESPECIALISTA_UGEL: G, DIRECTOR_IE: O, ADMINISTRADOR: G },
+  REPLICA_LEER: { ESPECIALISTA_UGEL: G, DIRECTOR_IE: O, ADMINISTRADOR: G },
+  REPLICA_SINCRONIZAR: { ESPECIALISTA_UGEL: G, ADMINISTRADOR: G },
   OPERACION: { ADMINISTRADOR: G },
 };
 
