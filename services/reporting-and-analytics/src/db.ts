@@ -132,6 +132,50 @@ export async function ensureSchema(): Promise<void> {
       WHERE NOT EXISTS (SELECT 1 FROM remisiones_versiones v WHERE v.submission_id = m.id)
       ON CONFLICT DO NOTHING;
 
+    -- specs/005: visado per version, sworn statement, single-teacher flag and non-working calendar.
+    ALTER TABLE remisiones_versiones
+      ADD COLUMN IF NOT EXISTS visado_por text,
+      ADD COLUMN IF NOT EXISTS visado_at timestamptz;
+    ALTER TABLE remisiones_historial ADD COLUMN IF NOT EXISTS declaracion text;
+    CREATE TABLE IF NOT EXISTS remision_config_ie (
+      institution text PRIMARY KEY,
+      unidocente boolean NOT NULL DEFAULT false,
+      updated_by text NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+    );
+    CREATE TABLE IF NOT EXISTS calendario_no_laborable (
+      fecha date PRIMARY KEY,
+      descripcion text NOT NULL,
+      fuente text NOT NULL DEFAULT 'SEMILLA'
+    );
+    -- Seeds are applied once: an administrator's later deletion is not undone by a restart.
+    CREATE TABLE IF NOT EXISTS esquema_semillas (
+      nombre text PRIMARY KEY,
+      aplicada_at timestamptz NOT NULL DEFAULT now()
+    );
+    WITH marker AS (
+      INSERT INTO esquema_semillas (nombre) VALUES ('calendario-no-laborable-2026-2027')
+      ON CONFLICT DO NOTHING RETURNING 1
+    )
+    INSERT INTO calendario_no_laborable (fecha, descripcion)
+    SELECT v.fecha::date, v.descripcion FROM (VALUES
+      ('2026-01-01', 'Año Nuevo'), ('2026-01-02', 'Día no laborable del sector público'),
+      ('2026-04-02', 'Jueves Santo'), ('2026-04-03', 'Viernes Santo'), ('2026-05-01', 'Día del Trabajo'),
+      ('2026-06-07', 'Batalla de Arica y Día de la Bandera'), ('2026-06-29', 'San Pedro y San Pablo'),
+      ('2026-07-23', 'Día de la Fuerza Aérea del Perú'), ('2026-07-28', 'Fiestas Patrias'), ('2026-07-29', 'Fiestas Patrias'),
+      ('2026-08-06', 'Batalla de Junín'), ('2026-08-30', 'Santa Rosa de Lima'), ('2026-10-08', 'Combate de Angamos'),
+      ('2026-11-01', 'Todos los Santos'), ('2026-12-08', 'Inmaculada Concepción'), ('2026-12-09', 'Batalla de Ayacucho'),
+      ('2026-12-25', 'Navidad'),
+      ('2027-01-01', 'Año Nuevo'), ('2027-03-25', 'Jueves Santo'), ('2027-03-26', 'Viernes Santo'),
+      ('2027-05-01', 'Día del Trabajo'), ('2027-06-07', 'Batalla de Arica y Día de la Bandera'),
+      ('2027-06-29', 'San Pedro y San Pablo'), ('2027-07-23', 'Día de la Fuerza Aérea del Perú'),
+      ('2027-07-28', 'Fiestas Patrias'), ('2027-07-29', 'Fiestas Patrias'), ('2027-08-06', 'Batalla de Junín'),
+      ('2027-08-30', 'Santa Rosa de Lima'), ('2027-10-08', 'Combate de Angamos'), ('2027-11-01', 'Todos los Santos'),
+      ('2027-12-08', 'Inmaculada Concepción'), ('2027-12-09', 'Batalla de Ayacucho'), ('2027-12-25', 'Navidad')
+    ) AS v(fecha, descripcion)
+    WHERE EXISTS (SELECT 1 FROM marker)
+    ON CONFLICT DO NOTHING;
+
     CREATE TABLE IF NOT EXISTS auditoria_accesos (
       id serial PRIMARY KEY,
       user_id integer,

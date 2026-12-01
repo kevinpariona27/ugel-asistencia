@@ -88,7 +88,7 @@ async function verify() {
   // 2. Version 1 is remitted and appears as REMITIDO in Personal's tracking.
   const v1 = await exportVersion("export version 1");
   const first = await call(reporting, submissions, {
-    token: director, method: "POST", status: 201, label: "remit version 1", body: { institution: IE, period, version: v1 },
+    token: director, method: "POST", status: 201, label: "remit version 1", body: { institution: IE, period, version: v1, declaracionJurada: true },
   });
   check(first?.status === "created" && first.submission?.numero_version === 1, `unexpected first remission: ${JSON.stringify(first)}`);
   const trackingPath = `${submissions}/tracking?period=${period}`;
@@ -114,7 +114,7 @@ async function verify() {
 
   // 4. The director corrects (justification approved by Personal) and cannot remit the observed version again.
   await call(reporting, submissions, {
-    token: director, method: "POST", status: 409, label: "remit the observed version", body: { institution: IE, period, version: v1 },
+    token: director, method: "POST", status: 409, label: "remit the observed version", body: { institution: IE, period, version: v1, declaracionJurada: true },
   });
   const filed = await call(engine, "/api/v1/justifications", {
     token: director, method: "POST", status: 201, label: "justification",
@@ -133,7 +133,7 @@ async function verify() {
   const v2 = await exportVersion("export version 2");
   check(v2 !== v1, "the corrected Formato 01 must produce a different version");
   const second = await call(reporting, submissions, {
-    token: director, method: "POST", status: 201, label: "remit version 2", body: { institution: IE, period, version: v2 },
+    token: director, method: "POST", status: 201, label: "remit version 2", body: { institution: IE, period, version: v2, declaracionJurada: true },
   });
   check(second?.status === "resubmitted" && second.submission?.numero_version === 2 && second.receipt !== first.receipt,
     `unexpected second remission: ${JSON.stringify(second)}`);
