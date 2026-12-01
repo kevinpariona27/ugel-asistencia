@@ -103,7 +103,7 @@ describe("MonthlySubmissionService R2", () => {
   describe("submitMonthlyClose after an observation", () => {
     it("stores a new version with a new receipt and returns the close to REMITIDO", async () => {
       row = current({ estado: "OBSERVADO", observacion: "Corregir" });
-      const result = await service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2 });
+      const result = await service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2, declaracionJurada: true });
       expect(result.status).toBe("resubmitted");
       expect(result.receipt).toMatch(/^REC-IE-001-2026-11-[0-9A-F]{12}$/);
       expect(result.receipt).not.toBe(current().receipt);
@@ -118,7 +118,7 @@ describe("MonthlySubmissionService R2", () => {
 
     it("rejects resubmitting the observed version with 409 and no writes", async () => {
       row = current({ estado: "OBSERVADO", observacion: "Corregir" });
-      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v1 }))
+      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v1, declaracionJurada: true }))
         .rejects.toThrow(ConflictException);
       expect(writes(client)).toEqual([]);
     });
@@ -126,13 +126,13 @@ describe("MonthlySubmissionService R2", () => {
     it("rejects an unverifiable new version with 409 and no writes", async () => {
       row = current({ estado: "OBSERVADO", observacion: "Corregir" });
       reportExists = false;
-      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2 }))
+      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2, declaracionJurada: true }))
         .rejects.toThrow(ConflictException);
       expect(writes(client)).toEqual([]);
     });
 
     it("keeps the R1 rule while REMITIDO: a different version is 409", async () => {
-      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2 }))
+      await expect(service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v2, declaracionJurada: true }))
         .rejects.toThrow(ConflictException);
       expect(writes(client)).toEqual([]);
     });
@@ -146,7 +146,7 @@ describe("MonthlySubmissionService R2", () => {
       if (/INSERT INTO remisiones_mensuales/.test(sql)) return { rows: [current()] };
       return { rows: [] };
     });
-    await service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v1 });
+    await service.submitMonthlyClose(director, { institution: "IE-001", period: "2026-11", version: v1, declaracionJurada: true });
     const version = client.query.mock.calls.find(([sql]: [string]) => /INSERT INTO remisiones_versiones/.test(sql));
     expect(version[1]).toEqual(expect.arrayContaining([10, 1, v1, current().receipt]));
   });

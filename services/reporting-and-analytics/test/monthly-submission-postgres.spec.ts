@@ -117,7 +117,7 @@ acceptance("S11 monthly submission using local PostgreSQL and HTTP", () => {
     const holder = await pool!.connect();
     const settle: Promise<PromiseSettledResult<Response>[]>[] = [];
     function submit(id: number, version: string) {
-      const operation = request(receiptPath, auth(id, ownIe), { institution: ownIe, period, version });
+      const operation = request(receiptPath, auth(id, ownIe), { institution: ownIe, period, version, declaracionJurada: true });
       settle.push(Promise.allSettled([operation]));
       return operation;
     }
@@ -197,7 +197,7 @@ acceptance("S11 monthly submission using local PostgreSQL and HTTP", () => {
     const version = await exportVersion("2026-09");
     const period = "2026-10";
     const director = auth(firstId, ownIe);
-    const result = await request(receiptPath, director, { institution: ownIe, period, version });
+    const result = await request(receiptPath, director, { institution: ownIe, period, version, declaracionJurada: true });
     expect(result.status).toBe(409);
     const detail = await request(`${receiptPath}/${ownIe}/${period}`, director);
     expect(detail.status).toBe(404);
@@ -209,7 +209,7 @@ acceptance("S11 monthly submission using local PostgreSQL and HTTP", () => {
   it("rolls back the receipt when its initial history cannot be stored", async () => {
     const period = "2027-01";
     const version = await exportVersion(period);
-    const draft = { institution: ownIe, period, version };
+    const draft = { institution: ownIe, period, version, declaracionJurada: true };
     await pool!.query(`ALTER TABLE remisiones_historial
                       ADD CONSTRAINT s11_fixture_reject_history CHECK (actor_id <> '99')`);
     const rejected = await request(receiptPath, auth(99, ownIe), draft);

@@ -468,3 +468,37 @@ tbody tr:nth-child(even) { background: #f7f9fc; }
   color: #6b4a00;
   border: 1px solid #f0d48a;
 }
+
+/* specs/005: deadline, sworn statement and visado */
+.deadline-line {
+  margin: 0 0 1rem;
+}
+
+.plazo {
+  font-weight: 600;
+}
+
+.plazo-vencido,
+.plazo-fuera_de_plazo {
+  color: #9b1c1c;
+}
+
+.plazo-a_tiempo {
+  color: #155724;
+}
+
+.sworn-statement {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 1rem 0;
+}
+
+.sworn-statement input {
+  margin-top: 0.25rem;
+  flex: none;
+}
+
+.visado-line {
+  margin: 0.5rem 0 1rem;
+}

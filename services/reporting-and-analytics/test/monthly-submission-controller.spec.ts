@@ -1,7 +1,7 @@
 vi.mock("../src/db", () => ({ getPool: () => ({ query: vi.fn().mockResolvedValue({ rows: [] }) }) }));
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { MonthlySubmissionController } from "../src/app";
+import { MonthlySubmissionController, RemissionConfigController } from "../src/app";
 import type { MonthlySubmissionService } from "../src/monthly-submission.service";
 
 const secret = "fixture-only-signing-secret-at-least-32-bytes";
@@ -134,5 +134,35 @@ describe("MonthlySubmissionController R2 routes (specs/004)", () => {
     await controller.tracking({ headers: auth(21, "ESPECIALISTA_UGEL", null) }, "2026-11");
     expect(service.trackSubmissions).toHaveBeenCalledWith({ id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "2026-11");
     await expect(controller.tracking({ headers: {} }, "2026-11")).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("specs/005 routes", () => {
+  const service = {
+    visarSubmission: vi.fn().mockResolvedValue({ visado: { numero_version: 1 } }),
+    getClosingRules: vi.fn().mockResolvedValue({ deadline: "2026-12-03" }),
+    setInstitutionConfig: vi.fn().mockResolvedValue({ institution: "IE-001", unidocente: true }),
+    setNonWorkingDay: vi.fn().mockResolvedValue({}),
+    deleteNonWorkingDay: vi.fn().mockResolvedValue({}),
+    listNonWorkingDays: vi.fn().mockResolvedValue([]),
+  };
+  const submissions = new MonthlySubmissionController(service as unknown as MonthlySubmissionService);
+  const config = new RemissionConfigController(service as unknown as MonthlySubmissionService);
+
+  it("vises with the token actor and the requested version", async () => {
+    await submissions.visar({ headers: auth(21, "ESPECIALISTA_UGEL", null) }, "IE-001", "2026-11", { numero_version: 2 });
+    expect(service.visarSubmission).toHaveBeenCalledWith({ id: "21", role: "ESPECIALISTA_UGEL", institution: null }, "IE-001", "2026-11", 2);
+  });
+
+  it("rejects anonymous visado and a director of another IE reading rules", async () => {
+    await expect(submissions.visar({ headers: {} }, "IE-001", "2026-11", { numero_version: 1 })).rejects.toMatchObject({ status: 401 });
+    await expect(submissions.rules({ headers: auth(12, "DIRECTOR_IE", "IE-002") }, "IE-001", "2026-11")).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("passes configuration writes with the token actor and rejects anonymous calls", async () => {
+    await config.setInstitution({ headers: auth(31, "ADMINISTRADOR", null) }, "IE-001", { unidocente: true });
+    expect(service.setInstitutionConfig).toHaveBeenCalledWith({ id: "31", role: "ADMINISTRADOR", institution: null }, "IE-001", true);
+    await expect(config.setNonWorking({ headers: {} }, "2026-12-24", { descripcion: "x" })).rejects.toMatchObject({ status: 401 });
+    await expect(config.deleteNonWorking({ headers: {} }, "2026-12-24")).rejects.toMatchObject({ status: 401 });
   });
 });

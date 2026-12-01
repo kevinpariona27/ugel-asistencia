@@ -3,6 +3,8 @@ import { NestFactory } from "@nestjs/core";
 import {
   Body,
   Controller,
+  Delete,
+  Put,
   type CanActivate,
   type ExecutionContext,
   Injectable,
@@ -69,6 +71,24 @@ export class MonthlySubmissionController {
     return await this.submissionService.observeSubmission(actor, institution, period, body?.motivo, body?.numero_version);
   }
 
+  /** specs/005 SR-5: UGEL staff vise the current version of a single-teacher school's close. */
+  @Post(":institution/:period/visado")
+  async visar(
+    @Req() req: any,
+    @Param("institution") institution: string,
+    @Param("period") period: string,
+    @Body() body: { numero_version?: unknown },
+  ) {
+    const actor = await this.extractActor(req, institution);
+    return await this.submissionService.visarSubmission(actor, institution, period, body?.numero_version);
+  }
+
+  /** specs/005 SR-2/SR-3: deadline, single-teacher flag and sworn statement text for a closing. */
+  @Get(":institution/:period/rules")
+  async rules(@Req() req: any, @Param("institution") institution: string, @Param("period") period: string) {
+    return await this.submissionService.getClosingRules(await this.extractActor(req, institution), institution, period);
+  }
+
   @Get(":institution/:period/version")
   async getVersion(@Req() req: any, @Param("institution") institution: string, @Param("period") period: string) {
     return { report: await this.submissionService.getAvailableVersion(await this.extractActor(req, institution), institution, period) };
@@ -99,6 +119,39 @@ export class MonthlySubmissionController {
   async list(@Req() req: any, @Query("period") period?: string) {
     const actor = await this.extractActor(req);
     return await this.submissionService.listSubmissions(actor, period);
+  }
+}
+
+/** specs/005 SR-1/SR-4: remission configuration; writes are restricted to the administrator in the service. */
+@Controller("api/v1/remission-config")
+export class RemissionConfigController {
+  constructor(
+    @Inject(MonthlySubmissionService)
+    private readonly submissionService: MonthlySubmissionService,
+  ) {}
+
+  @Put("institutions/:institution")
+  async setInstitution(@Req() req: any, @Param("institution") institution: string, @Body() body: { unidocente?: unknown }) {
+    const actor = await enforce(req, "REPORTES", null);
+    return await this.submissionService.setInstitutionConfig(actor, institution, body?.unidocente);
+  }
+
+  @Get("non-working")
+  async listNonWorking(@Req() req: any, @Query("year") year?: string) {
+    await enforce(req, "REPORTES", null);
+    return await this.submissionService.listNonWorkingDays(year);
+  }
+
+  @Put("non-working/:fecha")
+  async setNonWorking(@Req() req: any, @Param("fecha") fecha: string, @Body() body: { descripcion?: unknown }) {
+    const actor = await enforce(req, "REPORTES", null);
+    return await this.submissionService.setNonWorkingDay(actor, fecha, body?.descripcion);
+  }
+
+  @Delete("non-working/:fecha")
+  async deleteNonWorking(@Req() req: any, @Param("fecha") fecha: string) {
+    const actor = await enforce(req, "REPORTES", null);
+    return await this.submissionService.deleteNonWorkingDay(actor, fecha);
   }
 }
 
@@ -427,6 +480,7 @@ class HealthController {
     CacheController,
     HealthController,
     MonthlySubmissionController,
+    RemissionConfigController,
   ],
   providers: [
     ProjectionService,

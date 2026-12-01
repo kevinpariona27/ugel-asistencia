@@ -7,7 +7,7 @@ describe("MonthlySubmissionService (T2: Persistence, Receipts and Scoped Access)
   let mockClient: any;
   let mockPool: any;
 
-  const draft = { institution: "IE-001", period: "2026-11", version: "a".repeat(64) };
+  const draft = { institution: "IE-001", period: "2026-11", version: "a".repeat(64), declaracionJurada: true };
   const director = { id: "user-dir-1", role: "DIRECTOR_IE", institution: "IE-001" };
   const specialist = { id: "user-esp-1", role: "ESPECIALISTA_UGEL", institution: null };
 
