@@ -8,6 +8,8 @@ export interface Actor {
   role: Role;
   /** IE the actor is limited to; null for UGEL-wide roles. */
   institution: string | null;
+  /** Teacher code (e.g. "D-001") linked to a DOCENTE account; present only for DOCENTE (specs/006). */
+  teacher?: string;
 }
 
 export interface OperationalActor extends Actor {
@@ -16,6 +18,7 @@ export interface OperationalActor extends Actor {
 
 const GLOBAL_ROLES: ReadonlySet<string> = new Set(["ADMINISTRADOR", "ESPECIALISTA_UGEL"]);
 const IE_SCOPED_ROLES: ReadonlySet<string> = new Set(["DIRECTOR_IE", "RESPONSABLE_IE", "DOCENTE"]);
+const TEACHER_CODE = /^[A-Za-z0-9-]{1,32}$/;
 
 /**
  * Single JWT validator for every TypeScript service: HS256 only, constant-time signature check,
@@ -41,6 +44,13 @@ export function readActor(authorization: unknown): Actor | null {
     if (!GLOBAL_ROLES.has(rol) && !IE_SCOPED_ROLES.has(rol)) return null;
     if (ieScope !== null && (typeof ieScope !== "string" || !ieScope.trim())) return null;
     if (IE_SCOPED_ROLES.has(rol) ? ieScope === null : ieScope !== null) return null;
+    // specs/006 SR-2: a DOCENTE token names exactly one linked teacher; other roles carry none.
+    const { docente } = claims;
+    if (rol === "DOCENTE") {
+      if (typeof docente !== "string" || !TEACHER_CODE.test(docente)) return null;
+      return { id: String(claims.sub), role: "DOCENTE", institution: ieScope, teacher: docente };
+    }
+    if (docente !== undefined && docente !== null) return null;
     return { id: String(claims.sub), role: rol as Role, institution: ieScope };
   } catch {
     return null;

@@ -24,7 +24,9 @@ export type Resource =
   | "AUDITORIA"
   | "REPLICA_LEER"
   | "REPLICA_SINCRONIZAR"
-  | "OPERACION";
+  | "OPERACION"
+  | "MIS_MARCACIONES"
+  | "MIS_JUSTIFICACIONES";
 
 /** "ALL" = any IE; "OWN" = only the actor's IE. Missing role = denied. */
 type Scope = "ALL" | "OWN";
@@ -33,8 +35,8 @@ const G = "ALL" as const;
 const O = "OWN" as const;
 
 /**
- * DOCENTE rows that the design marks "solo propias" stay denied until a user ↔ teacher link exists
- * (out of scope in specs/002). Consent management follows RF-17/HU-16 (director of own IE included).
+ * DOCENTE never gets an IE-wide row. Its "solo propias" access (specs/006) uses dedicated resources whose
+ * handlers take the teacher code from the token. Consent management follows RF-17/HU-16 (director of own IE included).
  */
 const MATRIX: Record<Resource, Partial<Record<Role, Scope>>> = {
   DASHBOARD_UGEL: { ESPECIALISTA_UGEL: G, ADMINISTRADOR: G },
@@ -55,6 +57,8 @@ const MATRIX: Record<Resource, Partial<Record<Role, Scope>>> = {
   REPLICA_LEER: { ESPECIALISTA_UGEL: G, DIRECTOR_IE: O, ADMINISTRADOR: G },
   REPLICA_SINCRONIZAR: { ESPECIALISTA_UGEL: G, ADMINISTRADOR: G },
   OPERACION: { ADMINISTRADOR: G },
+  MIS_MARCACIONES: { DOCENTE: O },
+  MIS_JUSTIFICACIONES: { DOCENTE: O },
 };
 
 export type AuthorizationResult =

@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   UseGuards,
@@ -19,6 +20,7 @@ import { ConsentServiceTokenGuard, DeviceServiceTokenGuard, ReplicaServiceTokenG
 import { ConsentController, ConsentLookupController } from "./consent.controller";
 import { InternalSyncController } from "./internal-sync.controller";
 import { randomUUID } from "crypto";
+import { linkTeacherAccount } from "./teacher-link";
 
 @Controller("api/v1/auth")
 class AuthController {
@@ -32,10 +34,12 @@ class AuthController {
 
 @Controller("api/v1")
 @UseGuards(RbacGuard)
-class CatalogController {
+export class CatalogController {
   constructor(@Inject(MasterPublisherService) private readonly publisher: MasterPublisherService) {}
 
+  // specs/006 SR-5: catalogs hold other teachers' personal data, so DOCENTE never reads them.
   @Get("ie")
+  @Roles("ADMINISTRADOR", "ESPECIALISTA_UGEL", "DIRECTOR_IE", "RESPONSABLE_IE")
   async listIe(): Promise<Ie[]> {
     const { rows } = await getPool().query(
       `SELECT codigo, nombre, nivel, modalidad, unidad_costeo FROM ii_ee ORDER BY codigo`,
@@ -43,8 +47,16 @@ class CatalogController {
     return rows;
   }
 
+  /** specs/006 SR-1: only the administrator links a DOCENTE account to a teacher (or unlinks it with null). */
+  @Put("users/:id/teacher")
+  @Roles("ADMINISTRADOR")
+  async linkTeacher(@Param("id") id: string, @Body() body: { docenteCodigo?: unknown } | undefined) {
+    return await linkTeacherAccount(getPool(), id, body?.docenteCodigo === undefined ? undefined : body.docenteCodigo);
+  }
+
   @Get("ie/:ieCodigo/docentes")
   @RequireIeScope("ieCodigo")
+  @Roles("ADMINISTRADOR", "ESPECIALISTA_UGEL", "DIRECTOR_IE", "RESPONSABLE_IE")
   async listDocentes(@Param("ieCodigo") ieCodigo: string): Promise<Docente[]> {
     const { rows } = await getPool().query(
       `SELECT codigo, nombre, ie_codigo, dni, apellidos, estado FROM docentes WHERE ie_codigo = $1 ORDER BY codigo`,

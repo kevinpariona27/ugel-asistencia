@@ -110,6 +110,10 @@ export async function ensureSchema(): Promise<void> {
       aprobado_por      text,
       trace_id          text
     );
+    -- specs/006: who filed the request (teacher or director), for the decision trail.
+    ALTER TABLE permisos_justificaciones
+      ADD COLUMN IF NOT EXISTS solicitado_por text,
+      ADD COLUMN IF NOT EXISTS solicitado_rol text;
 
     -- Decision history of each request (specs/003 SR-2): one row per accepted decision.
     CREATE TABLE IF NOT EXISTS decisiones_solicitud (

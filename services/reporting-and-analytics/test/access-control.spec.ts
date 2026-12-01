@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 function bearer(sub: number, rol: string, ieScope: string | null) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub, rol, ieScope, exp: Math.floor(Date.now() / 1000) + 60 })}`;
+  const unsigned = `${encode({ alg: "HS256" })}.${encode({ sub, rol, ieScope, docente: rol === "DOCENTE" ? "D-001" : null, exp: Math.floor(Date.now() / 1000) + 60 })}`;
   return `Bearer ${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
 }
 // One entry per audit row; batched granted reads arrive as multi-row inserts of 8 columns per row.

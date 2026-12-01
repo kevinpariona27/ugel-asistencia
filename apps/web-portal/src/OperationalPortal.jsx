@@ -107,12 +107,19 @@ function nextAction({ closing, submission, reportVersion }) {
   return reportVersion ? "Revise el Formato 01 y remita el cierre." : "Genere el Formato 01 del periodo para poder remitir.";
 }
 
-function JustifyForm({ incidence, onJustify, onDone }) {
+function JustifyForm({ incidence, onJustify, onDone, confirm = false }) {
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
-  async function submit(event) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  function submit(event) {
     event.preventDefault();
+    if (sending) return;
+    if (confirm) setConfirmOpen(true);
+    else send();
+  }
+  async function send() {
+    setConfirmOpen(false);
     if (sending) return;
     setSending(true);
     setError(null);
@@ -137,11 +144,17 @@ function JustifyForm({ incidence, onJustify, onDone }) {
           {sending ? "Enviando…" : "Presentar justificación"}
         </button>
       </div>
+      {confirm && (
+        <ConfirmDialog open={confirmOpen} title="Confirmar justificación" confirmLabel="Presentar justificación"
+          onCancel={() => setConfirmOpen(false)} onConfirm={send}>
+          <p>Se presentará su justificación del {incidence.fecha} para que Personal UGEL la apruebe o rechace.</p>
+        </ConfirmDialog>
+      )}
     </form>
   );
 }
 
-function IncidencesPanel({ closing, onJustify, onJustified }) {
+function IncidencesPanel({ closing, onJustify, onJustified, confirmJustify = false }) {
   const [justifying, setJustifying] = useState(null);
   if (!closing) return null;
   return (
@@ -173,13 +186,89 @@ function IncidencesPanel({ closing, onJustify, onJustified }) {
                     <button type="button" className="btn" onClick={() => setJustifying(item.id)}>Justificar</button>
                   )}
                   {justifying === item.id && (
-                    <JustifyForm incidence={item} onJustify={onJustify}
+                    <JustifyForm incidence={item} onJustify={onJustify} confirm={confirmJustify}
                       onDone={() => { setJustifying(null); onJustified?.(); }} />
                   )}
                 </li>
               );
             })}
           </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+const MARK_TYPES = { IN: "Entrada", OUT: "Salida" };
+const MARK_STATES = { ACCEPTED: "Aceptada", REJECTED: "Rechazada", FOR_REVIEW: "En revisión", QUARANTINED: "En cuarentena" };
+
+/** specs/006 SR-3/SR-6: a linked teacher's own marks and incidences, with the 24 h justification. */
+export function TeacherOperationalView({
+  teacher,
+  institution,
+  period = "2026-11",
+  history = null,
+  loading = false,
+  error = null,
+  notice = null,
+  forbidden = false,
+  onPeriodChange,
+  onJustify,
+  onJustified,
+}) {
+  const closing = history ? {
+    sinDatos: false,
+    diasConDatos: new Set(history.marcaciones.map((mark) => mark.fecha)).size,
+    pendientes: history.pendientes,
+    incidencias: history.incidencias,
+  } : null;
+  return (
+    <section className="portal-scope" aria-labelledby="teacher-heading">
+      <div className="portal-header">
+        <div>
+          <span className="status-badge badge-personal">Docente</span>
+          <h2 id="teacher-heading">Mi asistencia · {teacher}</h2>
+          <p className="portal-subtitle">{institution} · Periodo {period}</p>
+        </div>
+        <div className="portal-controls">
+          <PeriodSelect period={period} onPeriodChange={onPeriodChange} disabled={loading} />
+        </div>
+      </div>
+      {forbidden ? <Forbidden /> : (
+        <>
+          {error && <div className="alert-box error" role="alert">{error}</div>}
+          {notice && <p className="notice" role="status">{notice}</p>}
+          {loading ? (
+            <div className="loading-state" role="status">Cargando su asistencia…</div>
+          ) : history && (
+            <>
+              <section aria-labelledby="marks-heading">
+                <h3 id="marks-heading">Mis marcaciones</h3>
+                {history.marcaciones.length === 0 ? (
+                  <div className="empty-state">Sin marcaciones registradas en el periodo.</div>
+                ) : (
+                  <div className="table-scroll" tabIndex={0} role="region" aria-label="Mis marcaciones (desplazable)">
+                    <table className="portal-table" aria-label="Mis marcaciones">
+                      <thead><tr><th>Fecha</th><th>Hora (Lima)</th><th>Tipo</th><th>Estado</th></tr></thead>
+                      <tbody>
+                        {history.marcaciones.map((mark, index) => (
+                          <tr key={`${mark.fecha}-${mark.hora}-${index}`}>
+                            <td>{formatDay(mark.fecha)}</td><td>{mark.hora}</td>
+                            <td>{MARK_TYPES[mark.tipo] ?? mark.tipo}</td><td>{MARK_STATES[mark.estado] ?? mark.estado}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+              <p className="portal-subtitle">
+                Puede justificar una omisión dentro de las 24 h siguientes al día de la incidencia (R.S.G. 326-2017-MINEDU).
+                Personal UGEL decide cada justificación.
+              </p>
+              <IncidencesPanel closing={closing} onJustify={onJustify} onJustified={onJustified} confirmJustify />
+            </>
+          )}
         </>
       )}
     </section>
@@ -753,6 +842,8 @@ export function OperationalPortal({ secondary } = {}) {
       const { token, user } = await response.json();
       const validRole = user?.rol === "DIRECTOR_IE"
         ? typeof user.ie_scope === "string" && Boolean(user.ie_scope.trim())
+        : user?.rol === "DOCENTE"
+        ? typeof user.ie_scope === "string" && Boolean(user.ie_scope.trim()) && typeof user.docente_codigo === "string" && Boolean(user.docente_codigo)
         : ["ESPECIALISTA_UGEL", "ADMINISTRADOR"].includes(user?.rol) && user.ie_scope === null;
       if (!validRole || typeof token !== "string" || !token) {
         throw new Error("La cuenta no tiene acceso al portal de cierre.");
@@ -791,6 +882,7 @@ export function OperationalPortal({ secondary } = {}) {
 function AuthenticatedPortal({ session, onExit }) {
   const { token, user } = session;
   const isDirector = user.rol === "DIRECTOR_IE";
+  const isTeacher = user.rol === "DOCENTE";
   const institution = user.ie_scope;
   const [period, setPeriod] = useState("2026-11");
   const [refresh, setRefresh] = useState(0);
@@ -836,7 +928,14 @@ function AuthenticatedPortal({ session, onExit }) {
       ]);
       return { submissions, pending, tracking: tracking?.institutions, trackingDeadline: tracking?.deadline ?? null, trackingError: tracking?.error ?? null };
     }
-    (isDirector ? loadDirector() : loadPersonal())
+    async function loadTeacher() {
+      const history = await readJson(
+        await fetch(`${ENGINE_BASE}/api/v1/me/attendance?periodo=${encodeURIComponent(period)}`, { signal, headers: auth }),
+        "No se pudo consultar su asistencia.",
+      );
+      return { history };
+    }
+    (isTeacher ? loadTeacher() : isDirector ? loadDirector() : loadPersonal())
       .then((data) => { if (!signal.aborted) setResult({ period, refresh, data }); })
       .catch((failure) => {
         if (signal.aborted) return;
@@ -951,6 +1050,17 @@ function AuthenticatedPortal({ session, onExit }) {
     setRefresh((count) => count + 1);
   }
 
+  async function justifyOwn(incidence, motivo) {
+    const response = await fetch(`${ENGINE_BASE}/api/v1/me/justifications`, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ fechaOmision: incidence.fecha, motivo }),
+    });
+    const result = await readJson(response, "No se pudo presentar la justificación.");
+    if (result?.admisible === false) throw new Error(result.mensaje ?? "La justificación no es admisible.");
+    setNotice(`Justificación del ${incidence.fecha} presentada. Personal UGEL la revisará.`);
+  }
+
   async function justify(incidence, motivo) {
     const response = await fetch(`${ENGINE_BASE}/api/v1/justifications`, {
       method: "POST",
@@ -991,10 +1101,15 @@ function AuthenticatedPortal({ session, onExit }) {
   return (
     <div className="operational-portal-root">
       <div className="role-nav">
-        <span>{isDirector ? `Mi institución: ${institution}` : "Personal UGEL"}</span>
+        <span>{isTeacher ? `Docente ${user.docente_codigo} · ${institution}` : isDirector ? `Mi institución: ${institution}` : "Personal UGEL"}</span>
         <button type="button" className="btn" onClick={onExit}>Cerrar sesión</button>
       </div>
-      {isDirector ? (
+      {isTeacher ? (
+        <TeacherOperationalView teacher={user.docente_codigo} institution={institution} period={period} loading={!current}
+          forbidden={Boolean(current?.forbidden)} error={current?.forbidden ? null : current?.error} notice={notice}
+          history={current?.data?.history ?? null} onPeriodChange={changePeriod}
+          onJustify={justifyOwn} onJustified={() => setRefresh((count) => count + 1)} />
+      ) : isDirector ? (
         <DirectorOperationalView institution={institution} period={period} loading={!current}
           forbidden={Boolean(current?.forbidden)}
           error={current?.forbidden ? null : current?.error ?? (submissionError?.period === period ? submissionError.message : null)}

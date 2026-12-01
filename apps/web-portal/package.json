@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "echo 'lint portal: skeleton'",
-    "test": "node --test dashboard.test.mjs operational-portal.test.mjs closing-review.test.mjs remission-r2.test.mjs deadline-visado.test.mjs",
+    "test": "node --test dashboard.test.mjs operational-portal.test.mjs closing-review.test.mjs remission-r2.test.mjs deadline-visado.test.mjs teacher-view.test.mjs",
     "typecheck": "echo 'typecheck portal: skeleton'"
   },
   "dependencies": {

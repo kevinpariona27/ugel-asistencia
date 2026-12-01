@@ -10,6 +10,8 @@ export interface TokenPayload {
   nombre: string;
   rol: "ADMINISTRADOR" | "ESPECIALISTA_UGEL" | "DIRECTOR_IE" | "DOCENTE" | "RESPONSABLE_IE";
   ieScope: string | null;
+  /** specs/006: teacher code of a linked DOCENTE account; null for every other role. */
+  docente: string | null;
   exp: number;
 }
 
@@ -58,6 +60,7 @@ export class AuthService {
       nombre: user.nombre,
       rol: user.rol,
       ieScope: user.ie_scope,
+      docente: user.rol === "DOCENTE" ? user.docente_codigo ?? null : null,
       exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
     };
     const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -115,12 +118,26 @@ export class AuthService {
     }
     const row = outcome.row;
 
+    // specs/006 SR-2: a DOCENTE account needs a link to an active teacher of its own IE.
+    if (row.rol === "DOCENTE" &&
+        !(row.docente_codigo && row.docente_estado === "ACTIVO" && row.docente_ie === row.ie_scope)) {
+      await this.recordAudit({
+        userEmail: email,
+        action: "POST",
+        resource: "/api/v1/auth/login",
+        granted: false,
+        reason: "teacher_link_missing",
+      });
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
     const user: Usuario = {
       id: row.id,
       email: row.email,
       nombre: row.nombre,
       rol: row.rol,
       ie_scope: row.ie_scope,
+      docente_codigo: row.rol === "DOCENTE" ? row.docente_codigo : null,
     };
 
     return { token: this.createToken(user), user };
@@ -150,7 +167,10 @@ export class AuthService {
       }
 
       const res = await client.query(
-        `SELECT id, email, password_hash, nombre, rol, ie_scope FROM usuarios WHERE lower(email) = $1`,
+        `SELECT u.id, u.email, u.password_hash, u.nombre, u.rol, u.ie_scope, u.docente_codigo,
+                d.estado AS docente_estado, d.ie_codigo AS docente_ie
+         FROM usuarios u LEFT JOIN docentes d ON d.codigo = u.docente_codigo
+         WHERE lower(u.email) = $1`,
         [attemptKey],
       );
       const row = res.rows[0];

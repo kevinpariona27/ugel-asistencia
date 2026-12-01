@@ -47,6 +47,24 @@ const ReplicaReadGuard = accessGuard("REPLICA_LEER", "params", { auditGranted: t
 const ReplicaSyncGuard = unscopedGuard("REPLICA_SINCRONIZAR");
 const JustificationReadGuard = accessGuard("JUSTIFICACIONES_VER", "params", { auditGranted: true });
 
+/**
+ * specs/006: own-data resources for a linked teacher. The IE comes from the token, so only DOCENTE
+ * passes (every other role has no scope on these resources) and handlers read the code from the token.
+ */
+function selfGuard(resource: Resource, options: { auditGranted?: boolean } = {}) {
+  @Injectable()
+  class SelfGuard implements CanActivate {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
+      const request = context.switchToHttp().getRequest<AccessRequest>();
+      await enforce(request, resource, readActor(request.headers?.authorization)?.institution ?? null, options);
+      return true;
+    }
+  }
+  return SelfGuard;
+}
+const OwnHistoryGuard = selfGuard("MIS_MARCACIONES", { auditGranted: true });
+const OwnJustificationGuard = selfGuard("MIS_JUSTIFICACIONES");
+
 @Controller("api/v1")
 export class AttendanceController {
   constructor(
@@ -66,8 +84,27 @@ export class AttendanceController {
   @Post("justifications")
   @UseGuards(JustificationCreateGuard)
   @Header("Cache-Control", "no-store")
-  async justificarOmision(@Body() body: JustificacionOmisionSolicitud) {
-    return await this.permissions.justificarOmision(body);
+  async justificarOmision(@Body() body: JustificacionOmisionSolicitud, @Req() req: any) {
+    // The author is recorded from the token (specs/006); the guard already validated it.
+    return await this.permissions.justificarOmision(body, undefined, readActor(req.headers?.authorization));
+  }
+
+  /** specs/006 SR-3: the linked teacher's own marks and incidences for a month. */
+  @Get("me/attendance")
+  @UseGuards(OwnHistoryGuard)
+  @Header("Cache-Control", "no-store")
+  async miAsistencia(@Query("periodo") periodo: string, @Req() req: any) {
+    const actor = readActor(req.headers?.authorization)!; // validated by OwnHistoryGuard
+    return await this.permissions.historialDocente(actor.institution!, actor.teacher!, periodo);
+  }
+
+  /** specs/006 SR-4: the linked teacher justifies one of its own incidences within 24 h. */
+  @Post("me/justifications")
+  @UseGuards(OwnJustificationGuard)
+  @Header("Cache-Control", "no-store")
+  async miJustificacion(@Body() body: { docentePin?: unknown; fechaOmision?: unknown; motivo?: unknown }, @Req() req: any) {
+    const actor = readActor(req.headers?.authorization)!; // validated by OwnJustificationGuard
+    return await this.permissions.justificarPropia(actor, body ?? {});
   }
 
   /** Personal decides a pending justification with a mandatory reason (specs/003 SR-2). */

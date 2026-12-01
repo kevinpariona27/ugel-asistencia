@@ -15,7 +15,7 @@ const admin = token({ sub: 1, rol: "ADMINISTRADOR", ieScope: null });
 const especialista = token({ sub: 2, rol: "ESPECIALISTA_UGEL", ieScope: null });
 const director1 = token({ sub: 3, rol: "DIRECTOR_IE", ieScope: "IE-001" });
 const responsable1 = token({ sub: 4, rol: "RESPONSABLE_IE", ieScope: "IE-001" });
-const docente1 = token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001" });
+const docente1 = token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001", docente: "D-001" });
 
 describe("readActor: one validator for the five roles", () => {
   const original = process.env.JWT_SECRET;
@@ -29,7 +29,17 @@ describe("readActor: one validator for the five roles", () => {
   it("accepts all five roles with their scope", () => {
     expect(readActor(admin)).toEqual({ id: "1", role: "ADMINISTRADOR", institution: null });
     expect(readActor(responsable1)).toEqual({ id: "4", role: "RESPONSABLE_IE", institution: "IE-001" });
-    expect(readActor(docente1)).toEqual({ id: "5", role: "DOCENTE", institution: "IE-001" });
+    expect(readActor(docente1)).toEqual({ id: "5", role: "DOCENTE", institution: "IE-001", teacher: "D-001" });
+  });
+
+  it("requires the teacher code claim exactly for DOCENTE tokens (specs/006 SR-2)", () => {
+    expect(readActor(token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001" }))).toBeNull();
+    expect(readActor(token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001", docente: null }))).toBeNull();
+    expect(readActor(token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001", docente: "D 001;" }))).toBeNull();
+    expect(readActor(token({ sub: 5, rol: "DOCENTE", ieScope: "IE-001", docente: 7 }))).toBeNull();
+    expect(readActor(token({ sub: 3, rol: "DIRECTOR_IE", ieScope: "IE-001", docente: "D-001" }))).toBeNull();
+    expect(readActor(token({ sub: 3, rol: "DIRECTOR_IE", ieScope: "IE-001", docente: null })))
+      .toEqual({ id: "3", role: "DIRECTOR_IE", institution: "IE-001" });
   });
 
   it("rejects bad signature, other algorithm, expired token and unknown role", () => {
@@ -107,9 +117,18 @@ describe("authorize: RBAC matrix from institution-directory design", () => {
     }
   });
 
-  it("denies DOCENTE until the user-teacher link exists (out of scope)", () => {
-    const resources: Resource[] = ["MARCACIONES", "PERMISOS_CREAR", "JUSTIFICACIONES_CREAR", "DASHBOARD_IE"];
+  it("keeps denying DOCENTE every IE-wide resource (specs/006 SR-5)", () => {
+    const resources: Resource[] = ["MARCACIONES", "PERMISOS_CREAR", "JUSTIFICACIONES_CREAR", "JUSTIFICACIONES_VER", "DASHBOARD_IE", "REPORTES"];
     for (const r of resources) expect(authorize(docente1, r, "IE-001").status).toBe(403);
+  });
+
+  it("grants the own-data resources only to DOCENTE in its IE (specs/006 SR-3, SR-4)", () => {
+    for (const r of ["MIS_MARCACIONES", "MIS_JUSTIFICACIONES"] as Resource[]) {
+      expect(authorize(docente1, r, "IE-001").status).toBe(200);
+      expect(authorize(docente1, r, "IE-002").status).toBe(403);
+      expect(authorize(docente1, r).status).toBe(403);
+      for (const other of [admin, especialista, director1, responsable1]) expect(authorize(other, r, "IE-001").status).toBe(403);
+    }
   });
 
   it("returns the actor with a granted decision", () => {
