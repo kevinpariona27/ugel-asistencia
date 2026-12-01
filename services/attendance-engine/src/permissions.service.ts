@@ -102,6 +102,80 @@ export class PermissionsService {
   }
 
   /**
+   * Incidences of one IE and month with their latest omission justification (specs/003 SR-5).
+   * `diasConDatos` counts consolidated days, so "no data" is not mistaken for "no incidences".
+   */
+  async incidenciasDelMes(ieId: string, periodo: string): Promise<CierreIncidencias> {
+    requirePeriod(periodo);
+    const db = this.getDb();
+    const [days, rows] = await Promise.all([
+      db.query(`SELECT COUNT(*) AS dias FROM consolidaciones_diarias WHERE ie_id = $1 AND ${MONTH_RANGE}`, [ieId, periodo]),
+      db.query(
+        `SELECT i.id, i.docente_pin, to_char(i.fecha, 'YYYY-MM-DD') AS fecha, i.tipo, i.minutos_tardanza, i.estado, i.observacion,
+                j.id AS justificacion_id, j.estado AS justificacion_estado, j.motivo AS justificacion_motivo,
+                j.solicitado_at AS justificacion_solicitada_at
+         FROM incidencias i
+         LEFT JOIN LATERAL (
+           SELECT id, estado, motivo, solicitado_at FROM permisos_justificaciones p
+           WHERE p.ie_id = i.ie_id AND p.docente_pin = i.docente_pin AND p.tipo = 'JUSTIFICACION_OMISION'
+             AND p.fecha_inicio = i.fecha
+           ORDER BY p.id DESC LIMIT 1
+         ) j ON true
+         WHERE i.ie_id = $1 AND i.${MONTH_RANGE}
+         ORDER BY i.fecha, i.docente_pin, i.id`,
+        [ieId, periodo],
+      ),
+    ]);
+    const incidencias: IncidenciaDelMes[] = rows.rows.map((r: any) => ({
+      id: Number(r.id), docentePin: r.docente_pin, fecha: r.fecha, tipo: r.tipo, minutosTardanza: Number(r.minutos_tardanza),
+      estado: r.estado, observacion: r.observacion ?? null,
+      justificacion: r.justificacion_id == null ? null : {
+        id: Number(r.justificacion_id), estado: r.justificacion_estado, motivo: r.justificacion_motivo, solicitadaAt: iso(r.justificacion_solicitada_at),
+      },
+    }));
+    const diasConDatos = Number(days.rows[0]?.dias ?? 0);
+    return {
+      ieId, periodo, diasConDatos, sinDatos: diasConDatos === 0,
+      pendientes: incidencias.filter((i) => i.estado === "PENDIENTE").length,
+      incidencias,
+    };
+  }
+
+  /** Omission justifications of one IE and month, each with its decision history (specs/003 SR-5). */
+  async justificacionesDelMes(ieId: string, periodo: string): Promise<JustificacionDelMes[]> {
+    requirePeriod(periodo);
+    return this.listJustifications(`p.ie_id = $1 AND p.fecha_inicio >= ($2 || '-01')::date
+      AND p.fecha_inicio < (($2 || '-01')::date + interval '1 month')`, [ieId, periodo]);
+  }
+
+  /** Pending omission justifications for Personal, optionally limited to one month. */
+  async justificacionesPendientes(periodo?: string): Promise<JustificacionDelMes[]> {
+    if (periodo === undefined) return this.listJustifications(`p.estado = 'PENDIENTE'`, []);
+    requirePeriod(periodo);
+    return this.listJustifications(`p.estado = 'PENDIENTE' AND p.fecha_inicio >= ($1 || '-01')::date
+      AND p.fecha_inicio < (($1 || '-01')::date + interval '1 month')`, [periodo]);
+  }
+
+  private async listJustifications(where: string, params: unknown[]): Promise<JustificacionDelMes[]> {
+    const res = await this.getDb().query(
+      `SELECT p.id, p.ie_id, p.docente_pin, to_char(p.fecha_inicio, 'YYYY-MM-DD') AS fecha, p.motivo, p.estado, p.solicitado_at,
+              COALESCE((
+                SELECT json_agg(json_build_object('decision', d.decision, 'motivo', d.motivo, 'actorRol', d.actor_rol,
+                                                  'decididoAt', d.decidido_at) ORDER BY d.decidido_at, d.id)
+                FROM decisiones_solicitud d WHERE d.solicitud_id = p.id
+              ), '[]'::json) AS historial
+       FROM permisos_justificaciones p
+       WHERE p.tipo = 'JUSTIFICACION_OMISION' AND ${where}
+       ORDER BY p.fecha_inicio, p.id`,
+      params,
+    );
+    return res.rows.map((r: any) => ({
+      id: Number(r.id), ieId: r.ie_id, docentePin: r.docente_pin, fecha: r.fecha, motivo: r.motivo, estado: r.estado,
+      solicitadaAt: iso(r.solicitado_at), historial: r.historial ?? [],
+    }));
+  }
+
+  /**
    * Personal decides a pending request (specs/003 SR-2, SR-3). One transaction locks the request,
    * rejects anything not PENDIENTE (409) without writing, stores the decision in the history and,
    * when an omission justification is approved, marks the incidence JUSTIFICADA and queues the
@@ -191,6 +265,30 @@ export class PermissionsService {
 }
 
 const MAX_MOTIVO = 500;
+const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** First and next-month day of a YYYY-MM period, as SQL expressions over parameter $2. */
+const MONTH_RANGE = `fecha >= ($2 || '-01')::date AND fecha < (($2 || '-01')::date + interval '1 month')`;
+
+function requirePeriod(periodo: unknown): string {
+  if (typeof periodo !== "string" || !PERIOD.test(periodo)) throw new BadRequestException("Periodo no válido (AAAA-MM).");
+  return periodo;
+}
+
+const iso = (value: unknown) => (value == null ? null : new Date(value as string).toISOString());
+
+export interface IncidenciaDelMes {
+  id: number; docentePin: string; fecha: string; tipo: string; minutosTardanza: number; estado: string; observacion: string | null;
+  justificacion: { id: number; estado: string; motivo: string; solicitadaAt: string | null } | null;
+}
+
+export interface CierreIncidencias {
+  ieId: string; periodo: string; diasConDatos: number; sinDatos: boolean; pendientes: number; incidencias: IncidenciaDelMes[];
+}
+
+export interface JustificacionDelMes {
+  id: number; ieId: string; docentePin: string; fecha: string; motivo: string; estado: string; solicitadaAt: string | null;
+  historial: Array<{ decision: string; motivo: string; actorRol: string; decididoAt: string }>;
+}
 
 export interface DecisionResult {
   id: number;

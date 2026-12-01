@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query, Req, BadRequestException, NotFoundException, Injectable, UseGuards, Header, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { readActor, type Resource } from "@ugel/contracts";
 import { enforce, type AccessRequest } from "./access";
 import { PermissionsService, type PermisoSolicitud, type JustificacionOmisionSolicitud } from "./permissions.service";
@@ -45,6 +45,7 @@ const OperationGuard = unscopedGuard("OPERACION");
 // The roster carries teachers' personal data: granted reads are audited.
 const ReplicaReadGuard = accessGuard("REPLICA_LEER", "params", { auditGranted: true });
 const ReplicaSyncGuard = unscopedGuard("REPLICA_SINCRONIZAR");
+const JustificationReadGuard = accessGuard("JUSTIFICACIONES_VER", "params", { auditGranted: true });
 
 @Controller("api/v1")
 export class AttendanceController {
@@ -104,6 +105,30 @@ export class AttendanceController {
     @Param("docentePin") docentePin: string,
   ) {
     return await this.discounts.calcularDescuentoDocente(periodo, ieId, docentePin);
+  }
+
+  /** Monthly closing of one IE: incidences, their justification and pending count (specs/003 SR-5). */
+  @Get("incidences/:ieId/month/:periodo")
+  @UseGuards(MarkingReadGuard)
+  @Header("Cache-Control", "no-store")
+  async incidenciasDelMes(@Param("ieId") ieId: string, @Param("periodo") periodo: string) {
+    return await this.permissions.incidenciasDelMes(ieId, periodo);
+  }
+
+  /** Pending omission justifications for Personal (UGEL approvers only). */
+  @Get("justifications/pending")
+  @UseGuards(PermissionResolveGuard)
+  @Header("Cache-Control", "no-store")
+  async justificacionesPendientes(@Query("periodo") periodo?: string) {
+    return await this.permissions.justificacionesPendientes(periodo);
+  }
+
+  /** Omission justifications of one IE and month with their decision history. */
+  @Get("justifications/:ieId/:periodo")
+  @UseGuards(JustificationReadGuard)
+  @Header("Cache-Control", "no-store")
+  async justificacionesDelMes(@Param("ieId") ieId: string, @Param("periodo") periodo: string) {
+    return await this.permissions.justificacionesDelMes(ieId, periodo);
   }
 
   @Get("incidences/:ieId/:fecha")
