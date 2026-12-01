@@ -166,7 +166,7 @@ async function verify() {
       (report) => report?.ieId === FIRST_IE && report.esReporteSinDatos === false && Array.isArray(report.filas) &&
         report.filas.some((row) => row.docentePin === PIN && row.tardanzasMinutos === 35 && row.diasLaborados === 1)),
     waitFor("second institution projection without accepted presence", timeout,
-      (remaining) => request(reporting, routes.dashboard(SECOND_IE, date), { label: "second institution projection", timeout: remaining }),
+      (remaining) => request(reporting, routes.dashboard(SECOND_IE, date), { label: "second institution projection", token: second, timeout: remaining }),
       (dashboard) => dashboard?.ieId === SECOND_IE && dashboard.total === 4 && dashboard.presentes === 0),
   ]);
   const wrongIncidences = await request(engine, routes.incidences(SECOND_IE, date), { label: "second institution incidences", token: second });
