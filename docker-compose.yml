@@ -252,6 +252,7 @@ services:
     environment:
       VITE_API_BASE: http://localhost:3004
       VITE_DIRECTORY_BASE: ${VITE_DIRECTORY_BASE:-http://localhost:3003}
+      VITE_ENGINE_BASE: ${VITE_ENGINE_BASE:-http://localhost:3002}
     volumes:
       - .:/workspace
     ports:
